@@ -1,0 +1,7 @@
+assets/
+out/
+*.wav
+*.mp4
+*_mix.wav
+__pycache__/
+explainer/episodes/*/img/
