@@ -5,6 +5,7 @@ import {
   TEX, std, M, mesh, group, backyard, roundTable, bench, bucket, tub, fillDisc, pile, alarmClock, lathe,
   grainStream, sparkles, steam, spriteSwarm, shards, CamRig, rbox, pbr, model, A,
 } from '../../engine/lib.js';
+import { walker, glove, grip } from '../../engine/people.js';
 
 // ---- the glass: polyline profiles (radius, height) resampled to N points so any two can be blended
 const N = 40;
@@ -355,6 +356,38 @@ export function build({ scene, words }) {
     set.hemi.color.set('#d6e9ff').lerp(new THREE.Color('#5a6fa8'), night);
     scene.fog.color.set('#dce8f1').lerp(new THREE.Color('#1c2438'), night);
     hero.parent.visible = hb.visible = t < w(120) || t >= w(197);
+  });
+
+  // ---------------------------------------------------------------- people
+  // wide shot: someone carries the bucket of sand across the yard to the wash tub, then sets it down
+  const carried = model('wooden_bucket_01', null, { height: 0.34 });
+  if (carried) { carried.userData.hang = 0.36; }
+  const person = walker(scene, { who: 'Michelle', animsFrom: 'Soldier', carry: carried, visible: [w(9), w(18) - 0.2], path: [
+    { t: 0, x: 1.4, z: 2.6 }, { t: w(11), x: 1.4, z: 2.6 }, { t: w(17) + 0.1, x: Wt[0] + 1.3, z: Wt[2] + 0.75 }, { t: 1e9, x: Wt[0] + 1.3, z: Wt[2] + 0.75 }] });
+  if (person) upd.push(t => { person.update(t); pourB.visible = t >= w(18) - 0.2 || t < w(9); });
+  // first-person gloved hands on whatever is being worked
+  const gL = glove(scene, { left: true }), gR = glove(scene);
+  const camPos = t => cam.at(t).pos;
+  const paddleStick = paddle.children[0], toW = (o, x, y, z) => o.localToWorld(V(x, y, z));
+  upd.push(t => {
+    gL.visible = gR.visible = false;
+    const eye = camPos(t), side = (p, k) => eye.clone().sub(p).normalize().add(V(0, 0.6, 0)).add(k || V(0, 0, 0));
+    scene.updateMatrixWorld();
+    if (t > w(18) - 0.6 && t < w(22) + 0.6) {   // tipping the bucket into the tub: hands on both sides of the rim
+      const top = pourB.userData.size ? pourB.userData.size.y : 0.3;
+      for (const [g, sx] of [[gL, -1], [gR, 1]]) {
+        const pt = toW(pourB, sx * 0.17, top * 0.8, 0), ax = toW(pourB, sx * 0.17, top * 0.8, 1).sub(pt);
+        grip(g, pt, ax, side(pt, toW(pourB, sx, top, 0).sub(toW(pourB, 0, top, 0)).multiplyScalar(0.8)));
+      }
+    } else if (paddle.visible) {   // stirring
+      const top = toW(paddleStick, 0, 0.4, 0), ax = toW(paddleStick, 0, 1, 0).sub(toW(paddleStick, 0, 0, 0));
+      grip(gR, top, ax, side(top)); grip(gL, toW(paddleStick, 0, 0.22, 0), ax, side(top, V(-0.4, 0, 0)));
+    } else if (t > w(38) - 0.2 && t < w(50) + 0.2) {   // shaking the sieve by its frame
+      for (const [g, sx] of [[gL, -1], [gR, 1]]) { const pt = toW(sieve, sx * 0.24, 0.02, 0.05); grip(g, pt, toW(sieve, sx * 0.24, 0.02, 1).sub(pt), side(pt, V(sx * 0.5, 0, 0))); }
+    } else if (pipe.visible && t < dropT) {   // two hands on the blowpipe, behind the hot end
+      const ax = toW(pipe, 0, 1, 0).sub(toW(pipe, 0, 0, 0));
+      for (const [g, d] of [[gL, 0.62], [gR, 0.95]]) { const pt = toW(pipe, 0, d, 0); grip(g, pt, ax, side(pt)); }
+    }
   });
 
   // ---------------------------------------------------------------- camera

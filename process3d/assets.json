@@ -1,7 +1,33 @@
 {
-  "hdris": ["kloofendal_48d_partly_cloudy_puresky"],
-  "textures": ["leafy_grass", "fine_grained_wood", "brown_planks_05", "brushed_concrete", "coast_sand_01",
-               "metal_plate", "metal_plate_02", "concrete", "painted_plaster_wall", "clay_plaster"],
-  "models": ["wooden_bucket_01", "planter_pot_clay", "propane_tank", "wooden_crate_02", "shrub_02", "shrub_04",
-             "potted_plant_02", "folding_wooden_stool", "watering_can_metal_01"]
+  "hdris": [
+    "kloofendal_48d_partly_cloudy_puresky"
+  ],
+  "textures": [
+    "leafy_grass",
+    "fine_grained_wood",
+    "brown_planks_05",
+    "brushed_concrete",
+    "coast_sand_01",
+    "metal_plate",
+    "metal_plate_02",
+    "concrete",
+    "painted_plaster_wall",
+    "clay_plaster"
+  ],
+  "models": [
+    "wooden_bucket_01",
+    "planter_pot_clay",
+    "propane_tank",
+    "wooden_crate_02",
+    "shrub_02",
+    "shrub_04",
+    "potted_plant_02",
+    "folding_wooden_stool",
+    "watering_can_metal_01"
+  ],
+  "people": {
+    "Michelle": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/models/gltf/Michelle.glb",
+    "Soldier": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/models/gltf/Soldier.glb",
+    "Xbot": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/models/gltf/Xbot.glb"
+  }
 }

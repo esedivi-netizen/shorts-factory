@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
-export const A = { tex: {}, models: {}, hdri: null, hdriTex: null, sunDir: null };
+export const A = { tex: {}, models: {}, people: {}, hdri: null, hdriTex: null, sunDir: null };
 
 const ok = async url => { try { const r = await fetch(url, { method: 'HEAD' }); return r.ok; } catch { return false; } };
 
@@ -21,6 +21,10 @@ export async function loadAssets(renderer, manifest = null) {
   for (const m of manifest.models || []) jobs.push((async () => {
     const url = `/ph/models/${m}/${m}.gltf`; if (!await ok(url)) return;
     const g = await gl.loadAsync(url); A.models[m] = g.scene;
+  })());
+  for (const n of Object.keys(manifest.people || {})) jobs.push((async () => {
+    const url = `/ph/people/${n}.glb`; if (!await ok(url)) return;
+    A.people[n] = await gl.loadAsync(url);
   })());
   for (const h of (manifest.hdris || []).slice(0, 1)) jobs.push((async () => {
     const url = `/ph/hdri/${h}.hdr`; if (!await ok(url)) return;
