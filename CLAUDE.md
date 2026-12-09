@@ -1,0 +1,31 @@
+# CLAUDE.md: read this instead of exploring the repo
+
+## Effort tiers (pick the lowest tier that fits)
+| Tier | Use for | Model / effort | Budget rules |
+|---|---|---|---|
+| **L1 Lite** (default) | New episode from a template, script or fact edits, timings, captions, colours, README/docs text | haiku or sonnet, low | Read only the file being changed. No exploration. One edit pass, no re-reads. Reply in 3 lines or fewer. |
+| **L2 Standard** | Changes to one renderer feature (a stamp, a card, an SFX, a caption style) | sonnet, medium | `grep -n` for the function, then read only its line range with `sed -n A,Bp`. Never read a whole renderer. |
+| **L3 Deep** | New pipeline, `three_d/`, cross-file refactor, performance, or debugging a broken render | opus, high | Only when the prompt says "deep" or L2 failed. Plan in 5 bullets max first. |
+
+## Token rules (always on)
+- Trust the map below. Do not run `ls`/`find`/`cat` to rediscover it.
+- Never open `assets/`, `out/`, `*.mp4`, `*.wav`, `*.ipynb` or episode `img/` folders (big or binary).
+- Edit with exact replacements. Do not re-read a file to check an edit.
+- Test explainers cheaply: `LIMIT_S=3 python explainer/render.py <episode.py> out/test.mp4`.
+- Batch: when a prompt has several tasks, do them all in one pass and one commit.
+- Report changes as one line per file, nothing more.
+
+## Repo map
+- `skit/skit.py` (604 lines): `Char` class L74, `view` (360 photo crop) L44, `subtitle` L262, `stamp` L278, `counter` L292, `coffee_insert` L307, cards `card_era` L333 / `card_parchment` L343 / `card_black` L368, `tts_lines` L375, music `harpsichord` L398 / `lofi` L419, `main` L436.
+  Run: `python skit/skit.py skit/episodes/<ep>.py out/<ep>.mp4`
+- `skit/episodes/coffee.py`: the skit template. `CHARS` (`Char(name, kokoro_voice, outfit, skin, coat, hair, ...)`), `SCENES` (bg 360 photo, yaws, grade, counter, ambience, music, pair), then beats (`who`, `say`, `mood`, extras).
+- `explainer/render.py` (406 lines): `load_scene_image` L40, `render_bg` L83, `shake_at` L109, `build_chunks` L121, `caption_image` L152, `draw_captions` L190, `gradient_text_badge` L215, `era_stamp` L237, `red_stamp` L251, `scoreboard` L262, `make_overlay` L281, `draw_overlays` L307, `build_audio` L340, `main` L374.
+- `explainer/episodes/golden_goal/`: the explainer template. `script.txt` (voiceover), `episode.py` (`WATERMARK`, `KEYWORDS`, `SCENES` via `S(t0, t1, img, zoom, focus, pan, flash)`, overlays), `wikimedia_picks.txt` (image sources), images in `img/` (git-ignored).
+  Run: `python common/voiceover.py <ep_dir> am_michael`, then `python explainer/render.py <ep_dir>/episode.py out/<ep>.mp4`
+- `common/sfx.py`: `whoosh impact whistle scratch pop crowd riser music_bed mix` (48 kHz, synthesised).
+- `common/voiceover.py`: Kokoro TTS, writes the voice wav and timings.json.
+- `three_d/test_render.py`: Blender/MakeHuman, work in progress (L3 only).
+- `docs/playbook.md`: style rules (hook in 0–3 s, a cut every 1.2–2.7 s, one-word caps captions for explainers). Read only the section you need.
+- Moods: neutral bored dead hopeful shock angry annoyed proud disgust blank stern sheepish.
+
+Line numbers drift: if a `sed -n` range misses, `grep -n "def <name>"` once and continue.

@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep *)",
+      "Bash(sed -n *)",
+      "Bash(python skit/skit.py *)",
+      "Bash(python explainer/render.py *)",
+      "Bash(python common/voiceover.py *)"
+    ],
+    "deny": [
+      "Read(./assets/**)",
+      "Read(./out/**)",
+      "Read(./**/*.mp4)",
+      "Read(./**/*.wav)",
+      "Read(./**/*.ipynb)"
+    ]
+  }
+}
