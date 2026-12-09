@@ -9,3 +9,9 @@ pydub
 audioop-lts
 trimesh
 rembg[cpu]
+ultralytics
+librosa
+torch
+torchvision
+scipy
+transformers

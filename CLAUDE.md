@@ -39,3 +39,11 @@ Line numbers drift: if a `sed -n` range misses, `grep -n "def <name>"` once and 
 - Cut-outs: `rembg.remove(img, session=new_session("u2netp"))` returns an RGBA image (fast, small model).
 - Rigging: Blender's built-in Rigify add-on is available in bpy (`addon_utils.enable("rigify")`) to auto-rig a character skeleton.
 - Talking object (googly eyes + lip sync): `python common/talking_object.py OBJ.png "line" out/x.mp4 [--voice am_puck] [--bg assets/bg/x.jpg] [--wav v.wav] [--no-rembg] [--eyes-y 0.38] [--eye-size 0.17]`. Photo in, rembg cut-out, Rhubarb mouth, 1080x1920 mp4. Library: `make_video(obj, wav, out, ...)`.
+
+## Reference Video Analysis Tools
+- **YOLOv8** (`from ultralytics import YOLO`): object/person detection, pose estimation from video frames.
+- **Librosa** (`librosa.onset_detect, librosa.feature.tempogram`): beat/tempo detection, rhythm analysis from audio.
+- **OpenCV optical flow** (`cv2.calcOpticalFlowFarneback`): motion direction and speed between frames.
+- **Torch + torchvision** (`torchvision.models`): pre-trained vision models for classification.
+- **Whisper** (already in assets): transcription with timestamps.
+- **Example:** `python3 common/analyze_reference.py ref.mp4` → extract pose, objects, beats, speech timing.
