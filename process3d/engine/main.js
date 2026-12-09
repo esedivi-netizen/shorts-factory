@@ -1,5 +1,7 @@
 // Page runtime: builds the episode, then renders any time t on demand (window.renderAt) or plays live (?play).
 import { THREE, clamp, makeEnv } from './lib.js';
+import { loadAssets, A } from './assets.js';
+import { Post } from './post.js';
 import { Overlay } from './overlay.js';
 
 const q = new URLSearchParams(location.search);
@@ -19,8 +21,22 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, W / H, 0.02, 700);
 const mod = await import(`/episodes/${EP}/episode.js`);
-const film = mod.build({ scene, camera, renderer, words: words.words, W, H });
-if (!scene.environment) makeEnv(renderer, scene);
+const LITE = q.has('lite');   // ?lite: no post, no assets (fast previews)
+if (!LITE) await loadAssets(renderer);
+const film = mod.build({ scene, camera, renderer, words: words.words, W, H, A });
+const yard = scene.userData.yard;
+if (A.hdriTex && yard) {   // photographed sky: background + image-based light, rotated so its sun sits where our key light is
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(A.hdriTex).texture; scene.background = A.hdriTex; pm.dispose();
+  const want = yard.sun.position.clone().sub(yard.sun.target.position).normalize();
+  const th = Math.atan2(want.z, want.x) - Math.atan2(A.sunDir.z, A.sunDir.x);
+  scene.backgroundRotation.set(0, th, 0); scene.environmentRotation.set(0, th, 0);
+  const el = Math.max(0.45, Math.asin(A.sunDir.y)), az = Math.atan2(want.z, want.x);
+  yard.sunDir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  scene.environmentIntensity = 0.9; scene.backgroundIntensity = 1.0;
+  yard.sky.visible = false; yard.clouds.forEach(c => c.visible = false);
+} else if (!scene.environment) makeEnv(renderer, scene);
+const post = LITE ? null : new Post(renderer, scene, camera, W, H);
 const ui = new Overlay(uic, W, H, { handle: film.handle });
 
 // magnifier: zoom camera -> render target -> circle in a screen-space HUD pass
@@ -40,11 +56,32 @@ const wordAt = t => {
 };
 const screen = (p) => { const v = new THREE.Vector3(...p).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z]; };
 
-function renderAt(t) {
-  film.update(t);
-  film.cam.apply(camera, t);
+// how many pixels the picture moves in one frame: sets the motion-blur sub-frame count
+function motionPx(t) {
+  const a = film.cam.at(t), b = film.cam.at(t + 1 / 30);
+  const da = a.look.clone().sub(a.pos).normalize().angleTo(b.look.clone().sub(b.pos).normalize());
+  const dp = a.pos.distanceTo(b.pos) / Math.max(0.3, a.pos.distanceTo(a.look));
+  return (da + dp) / (a.fov * Math.PI / 180) * H;
+}
+function pose(t) {
+  film.update(t); film.cam.apply(camera, t);
+  if (yard) {   // keep a tight, sharp shadow map around whatever the camera looks at
+    const look = film.cam.at(t).look, texel = 8 / 2048;
+    const c = new THREE.Vector3(Math.round(look.x / texel) * texel, 0, Math.round(look.z / texel) * texel);
+    yard.sun.target.position.copy(c); yard.sun.position.copy(c).addScaledVector(yard.sunDir || yard.sun.userData.dir, 25);
+    Object.assign(yard.sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); yard.sun.shadow.camera.updateProjectionMatrix();
+  }
   scene.updateMatrixWorld();
-  renderer.autoClear = true; renderer.setRenderTarget(null); renderer.render(scene, camera);
+}
+function renderAt(t) {
+  if (post) {
+    const p = film.cam.at(t), dist = p.pos.distanceTo(p.look);
+    post.focus(dist, clamp(0.005 / dist, 0.0004, 0.003));
+    const px = motionPx(t) + (film.blur || []).some(([a, b]) => t >= a && t < b) * 12;
+    const n = px > 22 ? 5 : px > 7 ? 3 : 1, shutter = 0.5 / 30;
+    post.draw(n, i => pose(n === 1 ? t : t + ((i + 0.5) / n - 0.5) * shutter), Math.round(t * 30));
+    pose(t);   // overlays and lens are drawn for the frame's own time
+  } else { pose(t); renderer.autoClear = true; renderer.setRenderTarget(null); renderer.render(scene, camera); }
   const lenses = (film.lens || []).filter(l => t >= l.t0 && t < l.t1);
   for (const l of lenses) {
     zoomCam.position.set(...l.pos); zoomCam.lookAt(...l.look); zoomCam.fov = l.fov || 14; zoomCam.updateProjectionMatrix();
@@ -54,7 +91,7 @@ function renderAt(t) {
     renderer.autoClear = false; renderer.clearDepth(); renderer.render(hud, hudCam); renderer.autoClear = true;
   }
   // ---- 2D layer
-  ui.clear(); ui.vignette(0.22);
+  ui.clear(); if (!post) ui.vignette(0.22);
   for (const f of film.flashes || []) { const a = t - f.t; if (a >= 0 && a < (f.dur || 0.25)) ui.flash((1 - a / (f.dur || 0.25)) * (f.a || 0.7), f.color); }
   for (const l of lenses) ui.lens(l.x * W, l.y * H, l.r * W, t - l.t0);
   for (const a of film.arrows || []) if (t >= a.t0 && t < a.t1) {

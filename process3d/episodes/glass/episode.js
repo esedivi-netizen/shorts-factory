@@ -3,7 +3,7 @@
 import {
   THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, lerp3, pulse, rng,
   TEX, std, M, mesh, group, backyard, roundTable, bench, bucket, tub, fillDisc, pile, alarmClock, lathe,
-  grainStream, sparkles, steam, spriteSwarm, shards, CamRig,
+  grainStream, sparkles, steam, spriteSwarm, shards, CamRig, rbox, pbr, model, A,
 } from '../../engine/lib.js';
 
 // ---- the glass: polyline profiles (radius, height) resampled to N points so any two can be blended
@@ -71,7 +71,7 @@ export function build({ scene, words }) {
   // ---------------------------------------------------------------- stations
   const T = [0, 0, 1.6], Wt = [-3.4, 0, -1.2], S = [-1.7, 0, -3.0], Mb = [0.5, 0, -3.3], TH = [1.75, 0, -3.25], F = [3.0, 0, -2.1], RM = [2.4, 0, 0.7], O = [4.7, 0, 0.3];
   const at = (s, dx = 0, dy = 0, dz = 0) => [s[0] + dx, s[1] + dy, s[2] + dz];
-  const sandMat = std('#ffffff', 0.95, 0, { map: TEX.sand() });
+  const sandMat = pbr('coast_sand_01', { repeat: [0.6, 0.6], color: '#f3e2bd', normal: 0.8, fallback: std('#ffffff', 0.95, 0, { map: TEX.sand() }) });
 
   // hero table: the finished vase next to a bucket of sand (first and last shot: the loop)
   const table = roundTable(scene, T, 0.55);
@@ -87,11 +87,14 @@ export function build({ scene, words }) {
   const tb = tub(scene, Wt, 0.55, 0.55);
   const tubSand = fillDisc(tb, sandMat, 0.5, 0.52, 0.03, 0.16);
   const water = fillDisc(tb, new THREE.MeshStandardMaterial({ color: '#7c6a45', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88 }), 0.5, 0.54, 0.05, 0.47);
-  const pourB = bucket(scene, at(Wt, 0.85, 0, 0.35), 0.15, 0.27, '#f2b52b');
+  const pourB = model('wooden_bucket_01', scene, { pos: at(Wt, 0.85, 0, 0.35), height: 0.34 }) || bucket(scene, at(Wt, 0.85, 0, 0.35), 0.15, 0.27, '#f2b52b');
+  model('watering_can_metal_01', scene, { pos: at(Wt, 0.75, 0, -0.75), height: 0.4, rotY: 2.2 });
+  model('potted_plant_02', scene, { pos: at(T, -1.05, 0, -0.5), height: 0.85 });
+  model('potted_plant_02', scene, { pos: at(O, -0.85, 0, -0.35), height: 0.8, rotY: 1.3 });
   const bits = new THREE.Group(); tb.add(bits);
   for (let i = 0; i < 26; i++) {
     const shell = i % 3 !== 0;
-    const b = mesh(shell ? new THREE.ConeGeometry(0.012 + R() * 0.008, 0.03, 8, 1, true) : new THREE.BoxGeometry(0.008, 0.008, 0.008),
+    const b = mesh(shell ? new THREE.ConeGeometry(0.012 + R() * 0.008, 0.03, 8, 1, true) : rbox(0.008, 0.008, 0.008),
       std(shell ? ['#f3e6d6', '#e8cfc0', '#fff7ec'][i % 3] : '#ffffff', 0.5, 0, { side: THREE.DoubleSide }),
       [(R() - 0.5) * 0.6, 0.17, (R() - 0.5) * 0.6], [Math.PI / 2 + R(), R() * 6, R()], bits);
     b.castShadow = false;
@@ -119,12 +122,12 @@ export function build({ scene, words }) {
   const sb = bench(scene, S, 1.2, 0.6);
   const tray = group(sb, [0, 0.72, 0]);
   const trayMat = M.steel();
-  mesh(new THREE.BoxGeometry(0.6, 0.01, 0.45), trayMat, [0, 0.005, 0], [0, 0, 0], tray);
-  for (const [x, z, sx, sz] of [[0, 0.22, 0.6, 0.01], [0, -0.22, 0.6, 0.01], [0.3, 0, 0.01, 0.45], [-0.3, 0, 0.01, 0.45]]) mesh(new THREE.BoxGeometry(sx, 0.05, sz), trayMat, [x, 0.025, z], [0, 0, 0], tray);
+  mesh(rbox(0.6, 0.01, 0.45), trayMat, [0, 0.005, 0], [0, 0, 0], tray);
+  for (const [x, z, sx, sz] of [[0, 0.22, 0.6, 0.01], [0, -0.22, 0.6, 0.01], [0.3, 0, 0.01, 0.45], [-0.3, 0, 0.01, 0.45]]) mesh(rbox(sx, 0.05, sz), trayMat, [x, 0.025, z], [0, 0, 0], tray);
   const trayPile = pile(tray, [0, 0.01, 0], 0.2, 0.08, sandMat);
   const sieve = group(sb, [0, 0.95, 0]);
   const frameMat = std('#ffffff', 0.7, 0, { map: TEX.wood([1, 1], '#c48f5a') });
-  for (const [x, z, sx, sz] of [[0, 0.22, 0.5, 0.04], [0, -0.22, 0.5, 0.04], [0.23, 0, 0.04, 0.48], [-0.23, 0, 0.04, 0.48]]) mesh(new THREE.BoxGeometry(sx, 0.07, sz), frameMat, [x, 0, z], [0, 0, 0], sieve);
+  for (const [x, z, sx, sz] of [[0, 0.22, 0.5, 0.04], [0, -0.22, 0.5, 0.04], [0.23, 0, 0.04, 0.48], [-0.23, 0, 0.04, 0.48]]) mesh(rbox(sx, 0.07, sz), frameMat, [x, 0, z], [0, 0, 0], sieve);
   const grid = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.strokeStyle = '#333'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } return c; })());
   mesh(new THREE.PlaneGeometry(0.44, 0.44), new THREE.MeshStandardMaterial({ map: grid, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, color: '#666' }), [0, -0.02, 0], [-Math.PI / 2, 0, 0], sieve).castShadow = false;
   const sievePile = pile(sieve, [0, -0.02, 0], 0.17, 0.08, sandMat);
@@ -141,11 +144,11 @@ export function build({ scene, words }) {
 
   // thermometer board
   const th = group(scene, TH);
-  mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), std('#7a5a3a', 0.9), [0, 0.5, -0.04], [0, 0, 0], th);
+  mesh(rbox(0.06, 1.0, 0.06), std('#7a5a3a', 0.9), [0, 0.5, -0.04], [0, 0, 0], th);
   const scaleTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, 128, 512); g.fillStyle = '#222'; g.font = 'bold 20px sans-serif';
     for (let i = 0; i <= 10; i++) { const y = 470 - i * 42; g.fillRect(70, y, 40, 3); if (i % 2 === 0) g.fillText(`${i * 200}`, 8, y + 7); } return c; })());
   scaleTex.colorSpace = THREE.SRGBColorSpace;
-  mesh(new THREE.BoxGeometry(0.3, 1.1, 0.03), std('#ffffff', 0.6, 0, { map: scaleTex }), [0, 1.3, 0], [0, 0, 0], th);
+  mesh(rbox(0.3, 1.1, 0.03), std('#ffffff', 0.6, 0, { map: scaleTex }), [0, 1.3, 0], [0, 0, 0], th);
   mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 16), std('#ffffff', 0.1, 0, { transparent: true, opacity: 0.45 }), [0.05, 1.3, 0.03], [0, 0, 0], th);
   mesh(new THREE.SphereGeometry(0.045, 20, 12), std('#e3241b', 0.3, 0, { emissive: '#600' }), [0.05, 0.8, 0.03], [0, 0, 0], th);
   const red = mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 12), std('#e3241b', 0.3, 0, { emissive: '#600' }), [0.05, 0.85, 0.03], [0, 0, 0], th);
@@ -178,10 +181,10 @@ export function build({ scene, words }) {
 
   // furnace with a hinged lid, clay pot (crucible), propane, clock on a crate
   const f = group(scene, F);
-  mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 40), std('#ffffff', 0.9, 0, { map: TEX.concrete() }), [0, 0.03, 0], [0, 0, 0], f);
+  mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 64), pbr('brushed_concrete', { repeat: [1.5, 1.5], fallback: std('#ffffff', 0.9, 0, { map: TEX.concrete() }) }), [0, 0.03, 0], [0, 0, 0], f);
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), M.darkSteel(), [Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3], [0, 0, 0], f); }
-  const refr = std('#ffffff', 0.9, 0, { map: TEX.refractory([3, 1]) });
-  mesh(lathe([[0.42, 0.33], [0.42, 1.0], [0.27, 1.0], [0.27, 0.5], [0.0, 0.5]], 48), new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }), [0, 0, 0], [0, 0, 0], f);
+  const refr = pbr('concrete', { repeat: [1, 1], color: '#b3ada5', fallback: std('#ffffff', 0.9, 0, { map: TEX.refractory([3, 1]) }) });
+  mesh(lathe([[0.42, 0.33], [0.42, 1.0], [0.27, 1.0], [0.27, 0.5], [0.0, 0.5]], 48), pbr('metal_plate_02', { repeat: [3, 1], color: '#6a7078', metal: 0.85, extra: { side: THREE.DoubleSide }, fallback: new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }) }), [0, 0, 0], [0, 0, 0], f);
   mesh(new THREE.CylinderGeometry(0.262, 0.262, 0.5, 40, 1, true), std('#ffffff', 0.9, 0, { map: TEX.refractory([3, 1]), side: THREE.BackSide, emissive: '#ff5a00', emissiveIntensity: 0 }), [0, 0.75, 0], [0, 0, 0], f);
   const inner = f.children[f.children.length - 1]; inner.castShadow = inner.receiveShadow = false; inner.material.emissive.set('#ff4a00');
   for (const y of [0.45, 0.9]) mesh(new THREE.TorusGeometry(0.425, 0.012, 8, 48), M.steel(), [0, y, 0], [Math.PI / 2, 0, 0], f);
@@ -191,22 +194,25 @@ export function build({ scene, words }) {
   mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 20, Math.PI), M.steel(), [0, 0.08, 0.25], [0, 0, 0], lid);
   mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 12), M.steel(), [0.42, 0.55, 0], [0, 0, Math.PI / 2], f);   // burner
   const tank = group(f, [0.85, 0, -0.6]);
+  if (!model('propane_tank', tank, { height: 0.62 })) {
   mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 24), std('#f3f3f0', 0.4, 0.2), [0, 0.3, 0], [0, 0, 0], tank);
   mesh(new THREE.SphereGeometry(0.16, 24, 12, 0, 7, 0, 1.57), std('#f3f3f0', 0.4, 0.2), [0, 0.55, 0], [0, 0, 0], tank);
+  }
   const hose = new THREE.CatmullRomCurve3([V(0.85, 0.65, -0.6), V(0.8, 0.2, -0.3), V(0.6, 0.15, 0), V(0.57, 0.55, 0)]);
   mesh(new THREE.TubeGeometry(hose, 30, 0.012, 6), M.rubber(), [0, 0, 0], [0, 0, 0], f);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow(), color: '#ff7a1a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); f.add(glow);
   const fLight = new THREE.PointLight('#ff7b2a', 0, 3, 1.5); fLight.position.set(0, 1.3, 0.1); f.add(fLight);
   // crucible
   const pot = group(scene, at(F, 0.85, 0, 0.45));
-  mesh(lathe([[0, 0], [0.12, 0], [0.16, 0.2], [0.165, 0.25], [0.15, 0.25]], 40), std('#ffffff', 0.85, 0, { map: TEX.terracotta(), side: THREE.DoubleSide }), [0, 0, 0], [0, 0, 0], pot);
-  const potFill = fillDisc(pot, std('#ffffff', 0.95, 0, { map: canvasTexMix() }), 0.12, 0.155, 0.02, 0.2);
+  if (!model('planter_pot_clay', pot, { height: 0.25 })) mesh(lathe([[0, 0], [0.12, 0], [0.16, 0.2], [0.165, 0.25], [0.15, 0.25]], 40), std('#ffffff', 0.85, 0, { map: TEX.terracotta(), side: THREE.DoubleSide }), [0, 0, 0], [0, 0, 0], pot);
+  const potFill = fillDisc(pot, std('#ffffff', 0.95, 0, { map: canvasTexMix() }), 0.11, 0.135, 0.03, 0.21);
   const moltenTex = TEX.molten();
-  const molten = fillDisc(pot, new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveMap: moltenTex, emissiveIntensity: 1.0 }), 0.14, 0.15, 0.13, 0.16);
+  const molten = fillDisc(pot, new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveMap: moltenTex, emissiveIntensity: 1.0 }), 0.125, 0.132, 0.14, 0.17);
   upd.push(grainStream(pot, { from: [0, 0.75, 0], spread: 0.04, floorY: 0.05, t0: w(94) - 0.1, t1: w(98), fall: 0.4, n: 140, color: '#e6d3ac', seed: 12 }).userData.update);
   const crate = group(scene, at(F, 0.95, 0, 0.6));
-  mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), std('#ffffff', 0.85, 0, { map: TEX.wood([1, 1], '#b98a55') }), [0, 0.2, 0], [0, 0.3, 0], crate);
-  const clock = alarmClock(crate, [0, 0.4, 0], 1.2); clock.rotation.y = 0.5;
+  const stool = model('folding_wooden_stool', crate, { height: 0.45, rotY: 0.3 });
+  if (!stool) mesh(rbox(0.4, 0.4, 0.4), std('#ffffff', 0.85, 0, { map: TEX.wood([1, 1], '#b98a55') }), [0, 0.2, 0], [0, 0.3, 0], crate);
+  const clock = alarmClock(crate, [0, stool ? 0.45 : 0.4, 0], 1.2); clock.rotation.y = 0.5;
   const potPath = t => {   // ground -> up and over -> into the furnace
     const k = smoother(seg(t, w(100), w(104)));
     const a = at(F, 0.85, 0, 0.45), b = at(F, 0, 0.5, 0);
@@ -229,30 +235,30 @@ export function build({ scene, words }) {
 
   // marver (steel table) with a pipe rest
   const rm = group(scene, RM);
-  mesh(new THREE.BoxGeometry(1.0, 0.05, 0.5), M.steel(), [0, 0.85, 0], [0, 0, 0], rm);
-  for (const sx of [-0.45, 0.45]) for (const sz of [-0.2, 0.2]) mesh(new THREE.BoxGeometry(0.05, 0.83, 0.05), M.darkSteel(), [sx, 0.415, sz], [0, 0, 0], rm);
+  mesh(rbox(1.0, 0.05, 0.5), pbr('metal_plate', { repeat: [1, 0.5], color: '#e2e5e8', metal: 0.9, rough: 0.7, fallback: M.steel() }), [0, 0.85, 0], [0, 0, 0], rm);
+  for (const sx of [-0.45, 0.45]) for (const sz of [-0.2, 0.2]) mesh(rbox(0.05, 0.83, 0.05), M.darkSteel(), [sx, 0.415, sz], [0, 0, 0], rm);
   const yoke = group(rm, [0.95, 0, 0]);
   mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.88, 8), M.darkSteel(), [0, 0.44, 0], [0, 0, 0], yoke);
   mesh(new THREE.TorusGeometry(0.04, 0.01, 6, 12, Math.PI), M.darkSteel(), [0, 0.92, 0], [0, Math.PI / 2, Math.PI], yoke);
 
   // annealing oven on a stand, towel crate for the drop
   const ov = group(scene, O);
-  for (const sx of [-0.3, 0.3]) for (const sz of [-0.22, 0.22]) mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), M.darkSteel(), [sx, 0.25, sz], [0, 0, 0], ov);
+  for (const sx of [-0.3, 0.3]) for (const sz of [-0.22, 0.22]) mesh(rbox(0.05, 0.5, 0.05), M.darkSteel(), [sx, 0.25, sz], [0, 0, 0], ov);
   const ovMat = std('#f5f5f2', 0.5, 0.1);
-  mesh(new THREE.BoxGeometry(0.75, 0.05, 0.55), ovMat, [0, 0.525, 0], [0, 0, 0], ov);
-  mesh(new THREE.BoxGeometry(0.75, 0.05, 0.55), ovMat, [0, 1.075, 0], [0, 0, 0], ov);
-  for (const sx of [-0.35, 0.35]) mesh(new THREE.BoxGeometry(0.05, 0.55, 0.55), ovMat, [sx, 0.8, 0], [0, 0, 0], ov);
-  mesh(new THREE.BoxGeometry(0.75, 0.55, 0.05), ovMat, [0, 0.8, -0.25], [0, 0, 0], ov);
-  const ovIn = mesh(new THREE.BoxGeometry(0.64, 0.5, 0.45), new THREE.MeshStandardMaterial({ color: '#3a2a22', side: THREE.BackSide, emissive: '#ff6a1a', emissiveIntensity: 0 }), [0, 0.8, 0], [0, 0, 0], ov); ovIn.castShadow = ovIn.receiveShadow = false;
+  mesh(rbox(0.75, 0.05, 0.55), ovMat, [0, 0.525, 0], [0, 0, 0], ov);
+  mesh(rbox(0.75, 0.05, 0.55), ovMat, [0, 1.075, 0], [0, 0, 0], ov);
+  for (const sx of [-0.35, 0.35]) mesh(rbox(0.05, 0.55, 0.55), ovMat, [sx, 0.8, 0], [0, 0, 0], ov);
+  mesh(rbox(0.75, 0.55, 0.05), ovMat, [0, 0.8, -0.25], [0, 0, 0], ov);
+  const ovIn = mesh(rbox(0.64, 0.5, 0.45), new THREE.MeshStandardMaterial({ color: '#3a2a22', side: THREE.BackSide, emissive: '#ff6a1a', emissiveIntensity: 0 }), [0, 0.8, 0], [0, 0, 0], ov); ovIn.castShadow = ovIn.receiveShadow = false;
   const doorP = group(ov, [0, 0.55, 0.275]);
-  const door = mesh(new THREE.BoxGeometry(0.72, 0.5, 0.04), ovMat, [0, 0.25, 0.02], [0, 0, 0], doorP);
-  mesh(new THREE.BoxGeometry(0.3, 0.2, 0.01), new THREE.MeshStandardMaterial({ color: '#221a16', emissive: '#ff7a2a', emissiveIntensity: 0.4 }), [0, 0.28, 0.045], [0, 0, 0], doorP);
-  mesh(new THREE.BoxGeometry(0.25, 0.03, 0.03), M.steel(), [0, 0.45, 0.06], [0, 0, 0], doorP);
+  const door = mesh(rbox(0.72, 0.5, 0.04), ovMat, [0, 0.25, 0.02], [0, 0, 0], doorP);
+  mesh(rbox(0.3, 0.2, 0.01), new THREE.MeshStandardMaterial({ color: '#221a16', emissive: '#ff7a2a', emissiveIntensity: 0.4 }), [0, 0.28, 0.045], [0, 0, 0], doorP);
+  mesh(rbox(0.25, 0.03, 0.03), M.steel(), [0, 0.45, 0.06], [0, 0, 0], doorP);
   const knob = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 16), std('#333', 0.4, 0.4), [0.28, 1.0, 0.29], [Math.PI / 2, 0, 0], ov);
   const ovLight = new THREE.PointLight('#ff8a3a', 0, 2.5, 1.5); ovLight.position.set(0, 0.85, 0.5); ov.add(ovLight);
   const towel = group(scene, at(O, 0.0, 0, 0.9));
-  mesh(new THREE.BoxGeometry(0.45, 0.42, 0.4), std('#ffffff', 0.85, 0, { map: TEX.wood([1, 1], '#b98a55') }), [0, 0.21, 0], [0, 0, 0], towel);
-  mesh(new THREE.BoxGeometry(0.42, 0.04, 0.37), std('#e7f0f7', 1.0), [0, 0.44, 0], [0, 0, 0], towel);
+  mesh(rbox(0.45, 0.42, 0.4), pbr('brown_planks_05', { repeat: [0.5, 0.5], fallback: std('#ffffff', 0.85, 0, { map: TEX.wood([1, 1], '#b98a55') }) }), [0, 0.21, 0], [0, 0, 0], towel);
+  mesh(rbox(0.42, 0.04, 0.37), std('#e7f0f7', 1.0), [0, 0.44, 0], [0, 0, 0], towel);
   upd.push(t => {
     const open = Math.max(pulse(t, w(177) - 0.3, w(181), 0.3), smooth(seg(t, w(189), w(190) + 0.3)), t > w(177) && t < w(190) ? 0.2 : 0);
     doorP.rotation.x = open * 1.45;
@@ -344,7 +350,7 @@ export function build({ scene, words }) {
   const skyU = set.sky.material.uniforms;
   upd.push(t => {
     const night = smooth(seg(t, w(183), w(186))) * (1 - smooth(seg(t, w(188), w(189) + 0.3)));
-    skyU.dim.value = 1 - 0.8 * night;
+    skyU.dim.value = 1 - 0.8 * night; scene.backgroundIntensity = 1 - 0.85 * night;
     set.hemi.intensity = 0.55 - 0.42 * night; scene.environmentIntensity = 0.85 * (1 - 0.8 * night); set.sun.intensity = 2.7 * (1 - 0.92 * night);
     set.hemi.color.set('#d6e9ff').lerp(new THREE.Color('#5a6fa8'), night);
     scene.fog.color.set('#dce8f1').lerp(new THREE.Color('#1c2438'), night);

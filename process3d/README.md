@@ -19,7 +19,7 @@ node process3d/tools/render.mjs cues glass && python3 process3d/tools/mix.py gla
 node process3d/tools/render.mjs video glass --workers 3                       # 1080x1920 mp4 (about 18 min per minute of film)
 node process3d/tools/render.mjs video glass --from 20 --to 26 --out process3d/out/t.mp4   # re-render one range
 ```
-Setup (once): `cd process3d && npm install` (three.js). Playwright and Chromium are already installed; Kokoro uses
+Setup (once): `cd process3d && npm install` (three.js), then `python3 process3d/tools/fetch_assets.py` (43 MB of CC0 Poly Haven sky, textures and models listed in `assets.json`, saved to `ph/`; needs `api.polyhaven.com` + `dl.polyhaven.org`). Without them the engine falls back to procedural looks. Add `&lite` to the page URL for fast previews without post-processing. Playwright and Chromium are already installed; Kokoro uses
 `assets/kokoro/`. `pip install pyloudnorm` is optional (exact LUFS mastering).
 Live preview with sound: serve the folder (`python3 -m http.server -d process3d`), open
 `/engine/index.html?ep=glass&w=540&h=960&play` and click.
@@ -29,9 +29,17 @@ Live preview with sound: serve the folder (`python3 -m http.server -d process3d`
 |---|---|
 | `engine/lib.js` | math and easing, procedural textures, `backyard()` set, props (tables, buckets, tub, piles, clock...), particles (`grainStream`, `sparkles`, `steam`, `shards`), `CamRig` |
 | `engine/overlay.js` | caption, label, arrow, stamp, magnifier ring, watermark, vignette, flash |
+| `engine/assets.js` | loads `ph/` assets: `pbr(name)` materials, `model(name, parent, {height})`, sky photo (HDRI) |
+| `engine/post.js` | realism pass: ambient occlusion, bloom, depth of field (auto focus on the look point), grade + grain, motion blur by sub-frames |
 | `engine/main.js` | builds the episode, renders time t (`window.renderAt`), magnifier pass |
 | `episodes/<ep>/episode.js` | stations, props, animation (`upd` functions of t), camera keys, labels, arrows, lens, sound cues |
 | `tools/voice.py`, `mix.py`, `render.mjs`, `sheet.sh` | voice, sound, render, contact sheet |
+
+## Realism stack
+Photographed sky as background and light (rotated so its sun matches the key light), photo-scanned PBR materials, CC0 models,
+rounded box edges, instanced lawn blades with mowing stripes, a shadow map that follows the camera, ambient occlusion
+for contact shadows, bloom, depth of field, a filmic grade with grain, and adaptive motion blur (3–5 sub-frames when the
+picture moves more than about 7 px per frame). Cost: about 1.2 s per 1080p frame on 3 workers (vs 0.6 s before).
 
 ## The format (measured from 7 reference Shorts)
 - **Shape:** 9:16, 30 fps, 60–90 s, one location (a striped lawn, a white picket fence, neighbours' houses with blue

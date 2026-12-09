@@ -1,7 +1,11 @@
 // process3d engine library: math, procedural textures, the backyard set, props, particles, camera rig.
 // Everything is a pure function of time t (seconds) so any frame renders identically on any worker.
 import * as THREE from 'three';
-export { THREE };
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { A, pbr, model } from './assets.js';
+export { THREE, A, pbr, model };
+// box with softly rounded edges: real objects never have razor corners, and the rim catches the light
+export const rbox = (w, h, d, r = null) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r ?? Math.min(w, h, d) * 0.22, Math.min(w, h, d) * 0.45, 0.02));
 
 // ---------------------------------------------------------------- math
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -156,19 +160,22 @@ export function backyard(scene, { seed = 1, fenceZ = -8, half = 11 } = {}) {
   sky.renderOrder = -1; scene.add(sky);
   scene.fog = new THREE.Fog('#dce8f1', 45, 190);
 
+  const clouds = [];
   for (let i = 0; i < 9; i++) {   // clouds on a far ring
     const a = -Math.PI / 2 + (i - 4) * 0.32 + R() * 0.15, d = 150 + R() * 40;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud(i + 3), transparent: true, depthWrite: false, fog: false, opacity: 0.95 }));
     s.position.set(Math.cos(a) * d, 22 + R() * 30, Math.sin(a) * d); s.scale.set(70 + R() * 40, 30 + R() * 14, 1);
-    scene.add(s);
+    scene.add(s); clouds.push(s);
   }
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), std('#ffffff', 0.95, 0, { map: TEX.grass([133, 133]) }));
+  const lawn = pbr('leafy_grass', { repeat: [200, 200], color: '#b8d98a', normal: 0.6, fallback: std('#ffffff', 0.95, 0, { map: TEX.grass([133, 133]) }) });
+  if (A.tex.leafy_grass) stripes(lawn);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), lawn);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // picket fence: instanced pointed pickets + two rails
   const shape = new THREE.Shape(); shape.moveTo(-0.045, 0); shape.lineTo(0.045, 0); shape.lineTo(0.045, 0.9); shape.lineTo(0, 0.98); shape.lineTo(-0.045, 0.9);
-  const pg = new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: false });
+  const pg = new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 });
   const fenceMat = std('#f7f7f2', 0.6);
   const runs = [[-half - 6, fenceZ, half + 6, fenceZ], [-half, fenceZ, -half, 10], [half, fenceZ, half, 10]];
   const count = runs.reduce((n, [x0, z0, x1, z1]) => n + Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.16), 0);
@@ -179,7 +186,7 @@ export function backyard(scene, { seed = 1, fenceZ = -8, half = 11 } = {}) {
     q.setFromAxisAngle(V(0, 1, 0), -ang);
     for (let i = 0; i < n; i++) { const f = i / n; m4.compose(V(lerp(x0, x1, f), 0, lerp(z0, z1, f)), q, V(1, 1, 1)); pick.setMatrixAt(k++, m4); }
     for (const y of [0.25, 0.7]) {
-      const rail = mesh(new THREE.BoxGeometry(L, 0.07, 0.03), fenceMat, [(x0 + x1) / 2, y, (z0 + z1) / 2 - 0.03], [0, -ang, 0], scene);
+      const rail = mesh(rbox(L, 0.07, 0.03), fenceMat, [(x0 + x1) / 2, y, (z0 + z1) / 2 - 0.03], [0, -ang, 0], scene);
       rail.receiveShadow = true;
     }
   }
@@ -206,7 +213,11 @@ export function backyard(scene, { seed = 1, fenceZ = -8, half = 11 } = {}) {
   };
   tree(-9, fenceZ - 2.5, 1.25); tree(7.5, fenceZ - 3, 1.1); tree(-14, fenceZ - 14, 1.4); tree(15, fenceZ - 6, 1.3);
   tree(2, fenceZ - 20, 1.5); tree(-26, fenceZ - 22, 1.6); tree(24, fenceZ - 24, 1.5);
+  if (A.models.shrub_02) {   // real hedges along the fence
+    for (let x = -half + 2.6; x < half; x += 5.2) model('shrub_02', scene, { pos: [x, 0, fenceZ + 0.7], width: 5.4, rotY: R() * 0.2 });
+  }
   const hedge = std('#3e7428', 0.9);
+  if (!A.models.shrub_02)
   for (let i = 0; i < 18; i++) mesh(new THREE.IcosahedronGeometry(0.45 + R() * 0.25, 1), hedge, [-half + 1 + i * 1.25 + R() * 0.4, 0.3, fenceZ + 0.45], [R(), R(), R()], scene);
 
   // light: sky dome fill + low sun with soft shadows
@@ -217,30 +228,33 @@ export function backyard(scene, { seed = 1, fenceZ = -8, half = 11 } = {}) {
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
-  return { sky, ground, hemi, sun, tree };
+  sun.userData.dir = sun.position.clone().sub(sun.target.position).normalize();
+  if (A.tex.leafy_grass) grassTufts(scene, { x0: -6, x1: 7, z0: -5, z1: 3.8, n: 42000, seed });
+  scene.userData.yard = { sky, clouds, hemi, sun };
+  return { sky, ground, hemi, sun, tree, clouds };
 }
 
 export function house(scene, [x, y, z], w, h, d, wall, roof, R, detailed = true) {
   const g = group(scene, [x, y, z]);
-  mesh(new THREE.BoxGeometry(w, h, d), std(wall, 0.85), [0, h / 2, 0], [0, 0, 0], g);
+  mesh(rbox(w, h, d, 0.05), pbr('painted_plaster_wall', { repeat: [w / 3, h / 3], color: wall, normal: 0.5, fallback: std(wall, 0.85) }), [0, h / 2, 0], [0, 0, 0], g);
   const s = new THREE.Shape(); s.moveTo(-d / 2 - 0.4, 0); s.lineTo(d / 2 + 0.4, 0); s.lineTo(0, d * 0.42); s.closePath();
   const rg = new THREE.ExtrudeGeometry(s, { depth: w + 0.6, bevelEnabled: false });
   mesh(rg, std(roof, 0.8), [-(w + 0.6) / 2, h, 0], [0, Math.PI / 2, 0], g);
-  mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), std('#8a7f78', 0.9), [w * 0.3, h + d * 0.32, 0], [0, 0, 0], g); // chimney
+  mesh(rbox(0.7, 1.6, 0.7), std('#8a7f78', 0.9), [w * 0.3, h + d * 0.32, 0], [0, 0, 0], g); // chimney
   if (!detailed) return g;
   const frame = std('#ffffff', 0.5), glass = std('#3b5a78', 0.15, 0.3), shut = std('#2f5f9e', 0.7);
   const cols = Math.max(3, Math.floor(w / 2.2));
   for (const fy of [h * 0.28, h * 0.7]) for (let i = 0; i < cols; i++) {
     const wx = -w / 2 + (i + 0.5) * w / cols;
     if (fy < h / 2 && i === Math.floor(cols / 2)) {   // front door
-      mesh(new THREE.BoxGeometry(1.1, 2.1, 0.08), std('#ffffff', 0.5), [wx, 1.05, d / 2 + 0.02], [0, 0, 0], g);
-      mesh(new THREE.BoxGeometry(0.9, 1.95, 0.08), std('#2f5f9e', 0.6), [wx, 1.0, d / 2 + 0.05], [0, 0, 0], g);
+      mesh(rbox(1.1, 2.1, 0.08), std('#ffffff', 0.5), [wx, 1.05, d / 2 + 0.02], [0, 0, 0], g);
+      mesh(rbox(0.9, 1.95, 0.08), std('#2f5f9e', 0.6), [wx, 1.0, d / 2 + 0.05], [0, 0, 0], g);
       continue;
     }
-    mesh(new THREE.BoxGeometry(1.05, 1.3, 0.06), frame, [wx, fy, d / 2 + 0.02], [0, 0, 0], g);
-    mesh(new THREE.BoxGeometry(0.85, 1.1, 0.06), glass, [wx, fy, d / 2 + 0.04], [0, 0, 0], g);
-    mesh(new THREE.BoxGeometry(0.06, 1.1, 0.07), frame, [wx, fy, d / 2 + 0.06], [0, 0, 0], g);
-    for (const sx of [-0.72, 0.72]) mesh(new THREE.BoxGeometry(0.38, 1.3, 0.05), shut, [wx + sx, fy, d / 2 + 0.03], [0, 0, 0], g);
+    mesh(rbox(1.05, 1.3, 0.06), frame, [wx, fy, d / 2 + 0.02], [0, 0, 0], g);
+    mesh(rbox(0.85, 1.1, 0.06), glass, [wx, fy, d / 2 + 0.04], [0, 0, 0], g);
+    mesh(rbox(0.06, 1.1, 0.07), frame, [wx, fy, d / 2 + 0.06], [0, 0, 0], g);
+    for (const sx of [-0.72, 0.72]) mesh(rbox(0.38, 1.3, 0.05), shut, [wx + sx, fy, d / 2 + 0.03], [0, 0, 0], g);
   }
   return g;
 }
@@ -258,21 +272,54 @@ export function makeEnv(renderer, scene, intensity = 0.85) {
   pm.dispose();
 }
 
+// mowing stripes in world space on top of the photo grass (period 3 m along z), plus slow large-scale variation
+export function stripes(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= mix(0.8, 1.07, step(0.5, fract(vWp.z / 3.0 + 0.25))) * (0.93 + 0.07 * sin(vWp.x * 0.31) * sin(vWp.z * 0.17));');
+  };
+}
+// short lawn blades (instanced tufts) over the working area, coloured to follow the stripes
+export function grassTufts(scene, { x0, x1, z0, z1, n = 40000, seed = 1, h = 0.05 }) {
+  const R = rng(seed + 99), pos = [], col = [];
+  for (let b = 0; b < 4; b++) {   // 4 thin blades per tuft
+    const a = b / 4 * Math.PI + R() * 0.5, lean = 0.012 + R() * 0.01, hh = h * (0.7 + R() * 0.6);
+    const c = Math.cos(a) * 0.004, s = Math.sin(a) * 0.004, ox = (R() - 0.5) * 0.02, oz = (R() - 0.5) * 0.02;
+    pos.push(ox - c, 0, oz - s, ox + c, 0, oz + s, ox + Math.cos(a + 1.6) * lean, hh, oz + Math.sin(a + 1.6) * lean);
+    col.push(0.45, 0.6, 0.45, 0.45, 0.6, 0.45, 1, 1.1, 0.9);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), n);
+  im.receiveShadow = true; im.castShadow = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = lerp(x0, x1, R()), z = lerp(z0, z1, R());
+    q.setFromAxisAngle(V(0, 1, 0), R() * 6.3); m4.compose(V(x, 0, z), q, V(1, 0.7 + R() * 0.6, 1)); im.setMatrixAt(i, m4);
+    const dark = (((z / 3 + 0.25) % 1) + 1) % 1 < 0.5;
+    c.setRGB(...(dark ? [0.36, 0.55, 0.2] : [0.46, 0.66, 0.26])).multiplyScalar(0.85 + R() * 0.3); im.setColorAt(i, c);
+  }
+  scene.add(im); return im;
+}
+
 // ---------------------------------------------------------------- props
 export function lathe(profile, segs = 40) { return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segs); }
 
 export function roundTable(parent, pos, r = 0.6, h = 0.75) {
-  const g = group(parent, pos), wood = std('#ffffff', 0.7, 0, { map: TEX.wood([1, 1], '#b07a4c') });
-  mesh(new THREE.CylinderGeometry(r, r, 0.05, 48), wood, [0, h - 0.025, 0], [0, 0, 0], g);
+  const g = group(parent, pos), wood = pbr('fine_grained_wood', { repeat: [1.2, 1.2], color: '#fff4e6', fallback: std('#ffffff', 0.7, 0, { map: TEX.wood([1, 1], '#b07a4c') }) });
+  mesh(new THREE.CylinderGeometry(r, r * 0.98, 0.05, 64), wood, [0, h - 0.025, 0], [0, 0, 0], g);
   mesh(new THREE.CylinderGeometry(0.05, 0.06, h - 0.05, 12), M.darkSteel(), [0, (h - 0.05) / 2, 0], [0, 0, 0], g);
-  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.6, 0.04, 0.06), M.darkSteel(), [0, 0.02, 0], [0, i * Math.PI / 4 * 2 + 0.4, 0], g);
+  for (let i = 0; i < 4; i++) mesh(rbox(0.6, 0.04, 0.06), M.darkSteel(), [0, 0.02, 0], [0, i * Math.PI / 4 * 2 + 0.4, 0], g);
   g.userData.top = h; return g;
 }
 export function bench(parent, pos, w = 1.2, d = 0.6, h = 0.72, color = '#b07a4c') {
-  const g = group(parent, pos), wood = std('#ffffff', 0.75, 0, { map: TEX.wood([2, 1], color) });
-  mesh(new THREE.BoxGeometry(w, 0.06, d), wood, [0, h - 0.03, 0], [0, 0, 0], g);
+  const g = group(parent, pos), wood = pbr('brown_planks_05', { repeat: [w / 1.2, d / 1.2], color: '#e8d2b8', fallback: std('#ffffff', 0.75, 0, { map: TEX.wood([2, 1], color) }) });
+  mesh(rbox(w, 0.06, d), wood, [0, h - 0.03, 0], [0, 0, 0], g);
   for (const sx of [-1, 1]) for (const sz of [-1, 1])
-    mesh(new THREE.BoxGeometry(0.06, h - 0.06, 0.06), M.darkSteel(), [sx * (w / 2 - 0.06), (h - 0.06) / 2, sz * (d / 2 - 0.06)], [0, 0, 0], g);
+    mesh(rbox(0.06, h - 0.06, 0.06), M.darkSteel(), [sx * (w / 2 - 0.06), (h - 0.06) / 2, sz * (d / 2 - 0.06)], [0, 0, 0], g);
   g.userData.top = h; return g;
 }
 export function bucket(parent, pos, r = 0.17, h = 0.3, color = '#2f78c4') {
@@ -320,7 +367,7 @@ export function alarmClock(parent, pos, s = 1) {
     mesh(new THREE.SphereGeometry(0.045 * s, 16, 8, 0, 7, 0, 1.6), std('#c8ccd2', 0.3, 0.8), [sx * 0.07 * s, 0.24 * s, 0], [0, 0, sx * -0.5], g);
     mesh(new THREE.CylinderGeometry(0.008 * s, 0.008 * s, 0.06 * s, 6), M.darkSteel(), [sx * 0.07 * s, 0.03 * s, 0], [0, 0, sx * 0.4], g);
   }
-  const hand = (len, wdt) => { const p = group(g, [0, 0.13 * s, 0.035 * s]); mesh(new THREE.BoxGeometry(wdt * s, len * s, 0.004 * s), std('#1d1d1d', 0.5), [0, len * s / 2, 0], [0, 0, 0], p); return p; };
+  const hand = (len, wdt) => { const p = group(g, [0, 0.13 * s, 0.035 * s]); mesh(rbox(wdt * s, len * s, 0.004 * s), std('#1d1d1d', 0.5), [0, len * s / 2, 0], [0, 0, 0], p); return p; };
   const hh = hand(0.055, 0.012), mm = hand(0.08, 0.008);
   g.userData.time = hours => { mm.rotation.z = -hours * Math.PI * 2; hh.rotation.z = -hours * Math.PI * 2 / 12; };
   return g;
