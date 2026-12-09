@@ -22,6 +22,15 @@ Background reading, only when needed:
 - `references/format.md`: what the reference videos do (timing, header, camera, ending) and video ideas.
 - `references/image-prompts.md`: prompts the user can paste into an image generator for a new player.
 
+## Not inside the shorts-factory repo?
+If `test_shorts/blocky/render.py` doesn't exist where you are working (for example, the skill was uploaded
+on its own), the code ships with the skill in `code/`. Copy it into the working folder first, keeping the
+layout:
+```bash
+cp -r <this skill's folder>/code/. .     # gives ./test_shorts/... and ./common/sfx.py
+```
+`code/` is a snapshot of the repo files listed above. When working inside the repo, use the repo's copies.
+
 ## Setup (once per machine)
 ```bash
 pip install numpy pillow scipy soundfile     # ffmpeg must be on PATH
