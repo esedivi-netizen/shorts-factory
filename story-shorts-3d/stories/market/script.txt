@@ -1,0 +1,24 @@
+# voice tags: n = narrator, jake, lena  (map in tts.py --voices)   trailing [0.5] = silence after the line (s)
+n: Saturday morning. The busiest market in town. [0.15]
+n: Jake and his girlfriend Lena were buying fruit.
+n: The old fruit seller made a joke, and Lena laughed. [0.2]
+n: Jake didn't like that. [0.2]
+jake: Why are you smiling at him? [0.05]
+n: he snapped.
+lena: Jake, calm down. People are watching. [0.15]
+n: That only made him angrier. [0.2]
+n: And then, in front of everyone... he raised his hand. [0.45]
+n: SLAP! [0.9]
+n: The whole market went silent.
+n: Lena froze, holding her cheek. [0.2]
+n: Jake thought nobody would do anything. [0.15]
+n: He was wrong. [0.3]
+n: The fruit seller stepped out from behind his stall.
+n: Then a woman with a shopping bag. Then the butcher. Then ten more people.
+n: They stood between Jake and Lena like a wall. [0.2]
+n: Someone had already called the police. [0.15]
+n: Two minutes later, sirens. [0.5]
+n: Twenty witnesses told the officers the same thing.
+n: Jake was handcuffed right next to the melon stand. [0.3]
+n: Lena wasn't alone anymore. A stranger brought her water. Another gave her a hug. [0.3]
+n: Because when you hurt someone in public... the public doesn't stay quiet.

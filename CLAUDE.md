@@ -61,3 +61,9 @@ python common/analyze_reference.py myvideo.mp4 --out ref.json  # extract timing,
 python common/talking_object.py obj.png "speech" out.mp4 --bg assets/bg/x.jpg  # render talking object
 # Then use timings from ref.json to sync cuts in moviepy
 ```
+
+## story-shorts-3d (cartoon-in-3D-set football Shorts)
+- `story-shorts-3d/`: the Remotion + three.js engine and skill. Read `SKILL.md`, then `references/viral-playbook.md` and `references/character-likeness.md`.
+- Stories: `stories/anfield/` (Liverpool vs Blind FC, finished), `stories/kaiser/kits.py` (club kits with original badges). Helpers: `stories/lib/football.py`.
+- Setup: `cd story-shorts-3d/engine && npm install`. Tools: `audio/listen.py` (SFX timeline), `tools/transcribe.py` + `tools/align.py` (sherpa ASR), `tools/splice.py` (patch re-rendered ranges).
+- Brand: `@footballese` (`film.brand.handle`, `"@FOOTBALLESE"` boards and banners, `subscribe` overlay).
