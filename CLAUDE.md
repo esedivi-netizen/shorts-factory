@@ -35,3 +35,6 @@ Line numbers drift: if a `sed -n` range misses, `grep -n "def <name>"` once and 
 - Audio: Kokoro (many voices, one per character), pydub for mixing, `common/sfx.py` for synthesised effects.
 - Headless Blender has no GPU: render with `scene.render.engine="CYCLES"`, `scene.cycles.device="CPU"`, low samples (4–16). Workbench and EEVEE fail.
 - manim is not installed (needs system pango/cairo libraries).
+- Lip sync: `assets/rhubarb/rhubarb -q -f json -o out/x.json voice.wav` gives `mouthCues` (letters A–H, X = rest) to drive mouth shapes.
+- Cut-outs: `rembg.remove(img, session=new_session("u2netp"))` returns an RGBA image (fast, small model).
+- Rigging: Blender's built-in Rigify add-on is available in bpy (`addon_utils.enable("rigify")`) to auto-rig a character skeleton.

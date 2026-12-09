@@ -8,3 +8,4 @@ opencv-python-headless
 pydub
 audioop-lts
 trimesh
+rembg[cpu]
