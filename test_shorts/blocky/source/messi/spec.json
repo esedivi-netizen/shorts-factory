@@ -1,0 +1,94 @@
+{
+ "faces": [
+  [
+   90,
+   150,
+   385,
+   495
+  ],
+  [
+   485,
+   160,
+   782,
+   500
+  ],
+  [
+   864,
+   160,
+   1192,
+   505
+  ]
+ ],
+ "torso": [
+  280,
+  405,
+  566,
+  763
+ ],
+ "colors": {
+  "hair": [
+   420,
+   85
+  ],
+  "skin": [
+   360,
+   175
+  ],
+  "beard": [
+   410,
+   382
+  ],
+  "sleeve": [
+   215,
+   470
+  ],
+  "band": [
+   215,
+   553
+  ],
+  "arm": [
+   200,
+   650
+  ],
+  "shorts": [
+   350,
+   830
+  ],
+  "stripe": [
+   285,
+   840
+  ],
+  "sock": [
+   320,
+   1030
+  ],
+  "sockband": [
+   320,
+   985
+  ],
+  "boot": [
+   310,
+   1120
+  ],
+  "shirt": [
+   300,
+   600
+  ]
+ },
+ "leg": {
+  "shorts": 0.36,
+  "skin": 0.46,
+  "boot": 0.86
+ },
+ "arm": {
+  "sleeve": 0.42,
+  "band": 0.06
+ },
+ "style": {
+  "hair": "long",
+  "beard": true,
+  "shorts_stripe": true
+ },
+ "celebration": "VAMOS!",
+ "_help": "Boxes are [x0, y0, x1, y1] pixels. faces: neutral, shock, happy heads in faces.*, hair top to chin, ears excluded. torso: shirt front in body.*. colors: [x, y] pixel to sample each colour from body.*. leg/arm: where each colour band ends, as a fraction of limb length from the top."
+}

@@ -67,5 +67,11 @@
  "armlayout": {
   "sleeve": 0.42,
   "band": 0.06
- }
+ },
+ "style": {
+  "hair": "long",
+  "beard": true,
+  "shorts_stripe": true
+ },
+ "celebration": "VAMOS!"
 }

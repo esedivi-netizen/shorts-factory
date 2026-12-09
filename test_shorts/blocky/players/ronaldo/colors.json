@@ -72,5 +72,11 @@
  "armlayout": {
   "sleeve": 0.38,
   "band": 0.06
- }
+ },
+ "style": {
+  "hair": "fade",
+  "beard": false,
+  "shorts_stripe": false
+ },
+ "celebration": "SIUUU!"
 }

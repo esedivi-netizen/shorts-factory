@@ -7,6 +7,7 @@ no paid generators, no stock-photo keys.
 |---|---|
 | `skit/` | **No-narrator character skits** ("Ordering Coffee: Now vs. Then..."): cartoon characters on real 360-photo locations, a voice per character, talking mouths, shot/reverse-shot cuts, subtitles, era cards, stamps, synthesised SFX and period music |
 | `explainer/` | **Narrated fact explainers** (FIFA golden-goal style): voiceover, word-by-word captions, scoreboards, running clocks, slam stamps, zoom/pan, SFX + music |
+| `test_shorts/blocky/` | **Blocky 3D football test shorts** ("Can X survive Y?" format): jointed block footballers skinned from two images per player, swappable faces, diamond-wall test with shard physics. Step-by-step: [`.claude/skills/football-test-shorts/SKILL.md`](.claude/skills/football-test-shorts/SKILL.md) |
 | `three_d/` | **Realistic 3D characters** (Blender + MakeHuman), lit by the same real locations. Work in progress |
 | `common/` | Shared: synthesised sound effects/music (`sfx.py`), narrated voiceover tool (`voiceover.py`) |
 | `notebooks/render_on_gpu.ipynb` | One-click rendering on a **free GPU** (Kaggle or Google Colab) |
@@ -23,6 +24,14 @@ Narrated explainer: put images in `explainer/episodes/<name>/img/`, write `scrip
 python common/voiceover.py explainer/episodes/golden_goal am_michael
 python explainer/render.py explainer/episodes/golden_goal/episode.py out/golden_goal.mp4
 ```
+
+## Football test shorts
+```bash
+pip install numpy pillow scipy soundfile
+python test_shorts/blocky/render.py out/messi_vs_ronaldo.mp4 --fail messi --win ronaldo
+```
+Adding a player, previewing, checks and rules are in the `football-test-shorts` skill
+(`.claude/skills/football-test-shorts/`). Claude Code picks it up automatically in this repo.
 
 ## Writing a new skit
 Copy `skit/episodes/coffee.py`. Each beat is one line of dialogue (`who`, `say`, `mood`) or a card/insert.

@@ -6,7 +6,8 @@ side by side, "icon VS icon" header that turns into a green tick / red cross, on
 Players are jointed block figures (head, torso, 2 arms, 2 legs) skinned from the reference images
 (see prep_textures.py), with swappable faces: neutral / shock / happy.
 
-    python test_shorts/blocky/render.py out/blocky_wall.mp4
+    python test_shorts/blocky/render.py out/blocky_wall.mp4 --fail messi --win ronaldo
+    PREVIEW=1.7,2.5,7.8 python test_shorts/blocky/render.py out/check.mp4   # stills only, ~1 s each
 """
 import json
 import math
@@ -157,25 +158,28 @@ def load_player(name):
     c = json.load(open(os.path.join(d, "colors.json")))
     hair, skin, beard = c["hair"], c["skin"], c["beard"]
     fade = c.get("fade", hair)
-    is_messi = name == "messi"
+    style = c.get("style", {})
+    long_hair = style.get("hair") == "long"     # "long" (covers back of head) or "fade" (short sides)
+    has_beard = bool(style.get("beard"))
 
     def head_side(front_left):
         a = solid(16, 18, skin, 4)
-        if is_messi:
+        if long_hair:
             a[:6] = solid(16, 6, hair)
             back = slice(9, 16) if front_left else slice(0, 7)
             a[6:12, back] = solid(7, 6, hair)
-            front = slice(0, 9) if front_left else slice(7, 16)
-            a[11:, front] = solid(9, 7, beard)
         else:
             a[:3] = solid(16, 3, hair)
             a[3:8] = solid(16, 5, fade)
+        if has_beard:
+            front = slice(0, 9) if front_left else slice(7, 16)
+            a[11:, front] = solid(9, 7, beard)
         ec = slice(7, 10) if front_left else slice(6, 9)
         a[7:12, ec] = np.clip(np.array(skin) * 0.86, 0, 255).astype(np.uint8)
         return a
 
     head_back = solid(16, 18, skin, 4)
-    if is_messi:
+    if long_hair:
         head_back[:14] = solid(16, 14, hair)
     else:
         head_back[:6] = solid(16, 6, hair)
@@ -184,7 +188,7 @@ def load_player(name):
     for expr in ("neutral", "shock", "happy"):
         heads[expr] = dict(front=np.asarray(Image.open(os.path.join(d, f"face_{expr}.png")).convert("RGB")),
                            back=head_back, right=head_side(True), left=head_side(False),
-                           top=solid(16, 16, hair), bottom=solid(16, 16, beard if is_messi else skin, 4))
+                           top=solid(16, 16, hair), bottom=solid(16, 16, beard if has_beard else skin, 4))
     torso_front = np.asarray(Image.open(os.path.join(d, "torso.png")).convert("RGB"))
     shirt = c["shirt"]
     torso = dict(front=torso_front, back=torso_front, left=solid(8, 20, shirt), right=solid(8, 20, shirt),
@@ -211,13 +215,14 @@ def load_player(name):
                  bottom=solid(6, 6, c["arm"]))
     leg = limb(8, 22, c["leg"], False)
     leg_side = leg.copy()
-    if is_messi:
+    if style.get("shorts_stripe"):
         s0 = int(22 * c["leg"]["shorts"])
         leg_side[:s0, 3:5] = c["stripe"]
     leg_d = dict(front=leg, back=leg, left=leg_side, right=leg_side, top=solid(8, 8, c["shorts"]),
                  bottom=solid(8, 8, c["boot"], 3))
     icon = Image.open(os.path.join(d, "icon.png")).convert("RGBA")
-    return dict(heads=heads, torso=torso, arm=arm_d, leg=leg_d, icon=icon)
+    return dict(heads=heads, torso=torso, arm=arm_d, leg=leg_d, icon=icon,
+                celebration=c.get("celebration", "GOAL!"))
 
 
 def diamond_tile():
@@ -338,7 +343,7 @@ def kick_pose(p, tk, t):
     p["pos"] = p["pos"] + fdir(p["yaw"]) * 1.5 * s + [0, 0.8 * math.sin(math.pi * f), 0]
 
 
-def messi_pose(t):
+def fail_pose(t):
     S = K - fdir(YAW_K) * 5
     p = pose_default(pos=S.copy(), yaw=R_(25))
     if t < 0.6:
@@ -374,7 +379,7 @@ def messi_pose(t):
     return p
 
 
-def ronaldo_pose(t):
+def win_pose(t):
     tt = t - R2
     S = K - fdir(YAW_K) * 6
     p = pose_default(pos=K.copy(), yaw=R_(20))
@@ -424,9 +429,9 @@ def ronaldo_pose(t):
     return p
 
 
-def end_pose(name, t):
+def end_pose(role, t):
     tt = t - END
-    if name == "messi":
+    if role == "fail":
         p = pose_default(pos=np.array([-8.0, 0, 3]), yaw=R_(12), face="shock" if tt < 2.2 else "neutral")
         if 1.0 < tt < 2.2:  # arms up: "rematch!"
             u = seg(tt, 1.0, 1.2) * (1 - seg(tt, 2.0, 2.2))
@@ -436,7 +441,7 @@ def end_pose(name, t):
     else:
         p = pose_default(pos=np.array([8.0, 0, 3]), yaw=-R_(12), face="happy",
                          sarmL=R_(66), sarmR=R_(66), armL=R_(15), armR=R_(15), slegL=R_(16), slegR=R_(16))
-    p["pos"] = p["pos"] + [0, 0.25 * math.sin(t * 5 + (0 if name == "messi" else 1.5)), 0]
+    p["pos"] = p["pos"] + [0, 0.25 * math.sin(t * 5 + (0 if role == "fail" else 1.5)), 0]
     return p
 
 
@@ -454,11 +459,11 @@ def ball_state(t, pm):
         return bezier(BALL0, (BALL0 + IMPACT) / 2 + [0, 6, 0], IMPACT + [0, 0, BALL_R], u), -t * 1500, "white"
     if M_HIT <= t < M_BONK:
         u = seg(t, M_HIT, M_BONK)
-        hc = head_center(messi_pose(M_BONK)) + [1.5, 0, 2]
+        hc = head_center(fail_pose(M_BONK)) + [1.5, 0, 2]
         a = IMPACT + [0, 0, BALL_R]
         return bezier(a, (a + hc) / 2 + [0, 5, 4], hc, u), t * 1100, "white"
     if M_BONK <= t < 3.6:
-        hc = head_center(messi_pose(M_BONK)) + [1.5, 0, 2]
+        hc = head_center(fail_pose(M_BONK)) + [1.5, 0, 2]
         dt = t - M_BONK
         x = hc[0] + 9 * dt
         z = hc[2] + 5 * dt
@@ -652,9 +657,9 @@ def build_audio(path):
 
 
 # ------------------------------------------------------------------ main render
-def main(out_path):
+def main(out_path, fail="messi", win="ronaldo"):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)) or ".", exist_ok=True)
-    M, Rn = load_player("messi"), load_player("ronaldo")
+    M, Rn = load_player(fail), load_player(win)
     wall_tex = wall_textures()
     cracked = {k: crack_front(wall_tex["front"], k / 10) for k in range(0, 11)}
     cubes, shard_frames = simulate_shards()
@@ -664,9 +669,9 @@ def main(out_path):
     vs = pix_text("VS", max_w=140, color=(255, 120, 20))
     gem = pix_icon("gem", 10)
     xi, oki = pix_icon("x", 11), pix_icon("ok", 11)
-    icons = {"messi": framed_icon(M["icon"]), "ronaldo": framed_icon(Rn["icon"])}
-    small = {"messi": framed_icon(M["icon"], 110), "ronaldo": framed_icon(Rn["icon"], 110)}
-    txt = dict(siu=pix_text("SIUUU!", max_w=560, color=(255, 225, 40)), nxt=pix_text("WHO'S NEXT?"),
+    icons = {"fail": framed_icon(M["icon"]), "win": framed_icon(Rn["icon"])}
+    small = {"fail": framed_icon(M["icon"], 110), "win": framed_icon(Rn["icon"], 110)}
+    txt = dict(siu=pix_text(Rn["celebration"], max_w=560, color=(255, 225, 40)), nxt=pix_text("WHO'S NEXT?"),
                cm=pix_text("COMMENT A PLAYER", max_w=900, color=(255, 236, 90)),
                rm=pix_text("REMATCH!", max_w=420, color=(255, 255, 255)))
     shadow = Image.new("RGBA", (200, 60), (0, 0, 0, 0))
@@ -717,9 +722,9 @@ def main(out_path):
                         h = TU / 2
                         box_items((-h, h, -h, h, -h, h), cube["tex"], Rc, p, mirror, items)
                 if t < R2:
-                    character_items(M, messi_pose(t), mirror, items)
+                    character_items(M, fail_pose(t), mirror, items)
                 else:
-                    character_items(Rn, ronaldo_pose(t), mirror, items)
+                    character_items(Rn, win_pose(t), mirror, items)
                 bs = ball_state(t, None)
                 if bs is not None:
                     p, spin, trail = bs
@@ -727,8 +732,8 @@ def main(out_path):
                     c, zc = proj(pm)
                     items.append((float(np.linalg.norm(pm - CAM)), "ball", c, 2 * FOC * BALL_R / zc, spin, trail, p))
             else:
-                character_items(M, end_pose("messi", t), mirror, items)
-                character_items(Rn, end_pose("ronaldo", t), mirror, items)
+                character_items(M, end_pose("fail", t), mirror, items)
+                character_items(Rn, end_pose("win", t), mirror, items)
             items.sort(key=lambda it: -it[0])
             return items
 
@@ -762,7 +767,7 @@ def main(out_path):
         if t < END:
             if t < R_HIT:
                 ground_shadow(scene, [(WX0 + WX1) / 2, 0, (WZ0 + WZ1) / 2], 12)
-            ground_shadow(scene, (messi_pose(t) if t < R2 else ronaldo_pose(t))["pos"], 6)
+            ground_shadow(scene, (fail_pose(t) if t < R2 else win_pose(t))["pos"], 6)
         else:
             ground_shadow(scene, [-8, 0, 3], 6)
             ground_shadow(scene, [8, 0, 3], 6)
@@ -796,26 +801,26 @@ def main(out_path):
 
         # ---- UI header
         if t < END:
-            who = "messi" if t < R2 else "ronaldo"
+            who = "fail" if t < R2 else "win"
             t0 = R1 if t < R2 else R2
             verd = M_VERD if t < R2 else R_VERD
-            win = who == "ronaldo"
+            won = who == "win"
             comp_c(scene, bar, W / 2, 190, pop(t, t0, 0.3))
             if t < verd:
                 comp_c(scene, icons[who], 250, 190, pop(t, t0 + 0.08))
                 comp_c(scene, gem, 830, 190, pop(t, t0 + 0.14))
             else:
-                comp_c(scene, oki if win else xi, 250, 190, pop(t, verd))
-                comp_c(scene, xi if win else oki, 830, 190, pop(t, verd + 0.06))
+                comp_c(scene, oki if won else xi, 250, 190, pop(t, verd))
+                comp_c(scene, xi if won else oki, 830, 190, pop(t, verd + 0.06))
             comp_c(scene, vs, W / 2, 190, pop(t, t0 + 0.2))
-            if who == "ronaldo" and (R2 + 1.1 <= t < R2 + 1.8 or t >= R_LAND - 0.1):
+            if who == "win" and (R2 + 1.1 <= t < R2 + 1.8 or t >= R_LAND - 0.1):
                 t1 = R2 + 1.1 if t < R2 + 2 else R_LAND - 0.1
                 comp_c(scene, txt["siu"], W / 2, 430, pop(t, t1) * (1 + 0.05 * math.sin(t * 35)))
         else:
             comp_c(scene, txt["nxt"], W / 2, 180, pop(t, END))
-            comp_c(scene, small["messi"], 230, 340, pop(t, END + 0.2))
+            comp_c(scene, small["fail"], 230, 340, pop(t, END + 0.2))
             comp_c(scene, xi, 370, 340, 0.6 * pop(t, END + 0.35))
-            comp_c(scene, small["ronaldo"], 710, 340, pop(t, END + 0.2))
+            comp_c(scene, small["win"], 710, 340, pop(t, END + 0.2))
             comp_c(scene, oki, 850, 340, 0.6 * pop(t, END + 0.35))
             if END + 1.0 <= t < END + 2.2:
                 comp_c(scene, txt["rm"], 300, 1460, pop(t, END + 1.0))
@@ -839,4 +844,10 @@ def main(out_path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "out/blocky_wall.mp4")
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out", nargs="?", default="out/blocky_wall.mp4")
+    ap.add_argument("--fail", default="messi", help="player in round 1 (the shot fails)")
+    ap.add_argument("--win", default="ronaldo", help="player in round 2 (the shot breaks the wall)")
+    a = ap.parse_args()
+    main(a.out, a.fail, a.win)
