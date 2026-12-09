@@ -91,9 +91,9 @@ function makeCreature(gltf: { scene: THREE.Group; animations: THREE.AnimationCli
   const face = new THREE.Group(); face.name = "face";
   const hole = new THREE.MeshStandardMaterial({ color: 0x120607, roughness: 0.9 });
   const lip = new THREE.MeshStandardMaterial({ color: 0x6e3a36, roughness: 0.5 });
-  const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), hole); mouth.scale.set(0.042, 0.088, 0.03); mouth.position.set(0, 0.05, 0.095); face.add(mouth);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 24), lip); rim.scale.set(0.044, 0.09, 0.03); rim.position.set(0, 0.05, 0.1); face.add(rim);
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hole); e.scale.set(0.02, 0.013, 0.012); e.position.set(sx * 0.036, 0.15, 0.092); face.add(e); }
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), hole); mouth.scale.set(0.042, 0.088, 0.03); mouth.position.set(0, 0.02, 0.118); face.add(mouth);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 24), lip); rim.scale.set(0.044, 0.09, 0.03); rim.position.set(0, 0.02, 0.124); face.add(rim);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hole); e.scale.set(0.02, 0.013, 0.012); e.position.set(sx * 0.038, 0.115, 0.112); face.add(e); }
   model.getObjectByName("mixamorigHead")!.add(face);
   return { root, mixer, idle, run };
 }
