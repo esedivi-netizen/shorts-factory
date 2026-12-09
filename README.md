@@ -11,6 +11,7 @@ no paid generators, no stock-photo keys.
 | `common/` | Shared: synthesised sound effects/music (`sfx.py`), narrated voiceover tool (`voiceover.py`) |
 | `notebooks/render_on_gpu.ipynb` | One-click rendering on a **free GPU** (Kaggle or Google Colab) |
 | `docs/playbook.md` | Style analysis of the reference videos + production playbook |
+| `.claude/skills/make-short/` | Step-by-step instructions for Claude (any account) to make a new video |
 
 ## Quick start
 ```bash
