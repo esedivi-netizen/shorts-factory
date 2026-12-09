@@ -29,3 +29,9 @@
 - Moods: neutral bored dead hopeful shock angry annoyed proud disgust blank stern sheepish.
 
 Line numbers drift: if a `sed -n` range misses, `grep -n "def <name>"` once and continue.
+
+## Installed animation toolkit
+- 2D/video: moviepy, opencv-python-headless, Pillow, ffmpeg. 3D: `bpy` (Blender 5.x as a module, `requirements-3d.txt`), trimesh.
+- Audio: Kokoro (many voices, one per character), pydub for mixing, `common/sfx.py` for synthesised effects.
+- Headless Blender has no GPU: render with `scene.render.engine="CYCLES"`, `scene.cycles.device="CPU"`, low samples (4–16). Workbench and EEVEE fail.
+- manim is not installed (needs system pango/cairo libraries).

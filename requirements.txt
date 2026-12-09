@@ -3,3 +3,8 @@ soundfile
 numpy
 scipy
 pillow
+moviepy
+opencv-python-headless
+pydub
+audioop-lts
+trimesh
