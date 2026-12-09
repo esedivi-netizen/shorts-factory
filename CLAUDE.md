@@ -47,3 +47,17 @@ Line numbers drift: if a `sed -n` range misses, `grep -n "def <name>"` once and 
 - **Torch + torchvision** (`torchvision.models`): pre-trained vision models for classification.
 - **Whisper** (already in assets): transcription with timestamps.
 - **Example:** `python3 common/analyze_reference.py ref.mp4` → extract pose, objects, beats, speech timing.
+
+## Vision/Style Analysis (Additional)
+- **Open-CLIP**: classify video mood/style without needing a GPU-heavy model
+- **Timm**: 500+ pretrained vision models (ResNet, ViT, etc.) for feature extraction
+- **Kornia**: geometric transforms, warping, distortion effects on video frames
+- **Scikit-image**: morphological ops, denoising, edge detection from frames
+- **Librosa + Resampy**: beat/onset detection, audio resampling for sync
+
+## Full workflow example:
+```bash
+python common/analyze_reference.py myvideo.mp4 --out ref.json  # extract timing, objects, beats
+python common/talking_object.py obj.png "speech" out.mp4 --bg assets/bg/x.jpg  # render talking object
+# Then use timings from ref.json to sync cuts in moviepy
+```
