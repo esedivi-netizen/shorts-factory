@@ -22,7 +22,7 @@ console.log(`bundled in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 const common = { serveUrl, inputProps, browserExecutable: CHROME, chromiumOptions, timeoutInMilliseconds: 240000, logLevel: process.env.LOG ?? "warn" };
 
 if (mode === "still" || mode === "comp") {
-  const id = mode === "comp" ? args[1] : "Film";
+  const id = mode === "comp" ? args[1] : opt("comp", "Film");
   const comp = await selectComposition({ ...common, id });
   const frames = mode === "comp" ? [Number(opt("frame", 0))] : String(args[1] ?? "0").split(",").map(Number);
   const out = opt("out", path.join(ROOT, "out/stills"));
@@ -43,7 +43,7 @@ if (mode === "still" || mode === "comp") {
   console.log(bad.length ? `lint: ${bad.length} problem(s)` : "lint: clean");
   process.exit(bad.length ? 1 : 0);
 } else if (mode === "video") {
-  const comp = await selectComposition({ ...common, id: "Film" });
+  const comp = await selectComposition({ ...common, id: opt("comp", "Film") });
   const out = opt("out", path.join(ROOT, "out/film.mp4"));
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const from = opt("from"), to = opt("to");
