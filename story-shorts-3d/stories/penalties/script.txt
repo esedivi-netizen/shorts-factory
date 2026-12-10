@@ -1,0 +1,8 @@
+# Ronaldo vs Messi - penalties. One commentator voice (n). ~20 s.
+n: Ronaldo versus Messi. Penalties! [0.2]
+n: One shot each. [0.35]
+n: Ronaldo steps up. The run-up... the stutter... [0.1]
+n: BANG! Top corner! [1.0]
+n: Now Messi. The keeper dives left... [0.05]
+n: and Messi just rolls it right. [0.9]
+n: One all. Who wins this?

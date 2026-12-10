@@ -21,4 +21,13 @@ if [ ! -d assets/makehuman ]; then
   git -C assets/makehuman sparse-checkout set makehuman/data/3dobjs makehuman/data/eyes \
     makehuman/data/targets/macrodetails makehuman/data/targets/expression
 fi
+# 4) Rhubarb Lip Sync (MIT): turns a voice wav into mouth-shape timings
+if [ ! -x assets/rhubarb/rhubarb ]; then
+  curl -sL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.13.0/Rhubarb-Lip-Sync-1.13.0-Linux.zip
+  unzip -q -o /tmp/rhubarb.zip -d assets && rm -rf assets/rhubarb && mv assets/Rhubarb-Lip-Sync-1.13.0-Linux assets/rhubarb
+fi
+
+# 5) rembg small background-removal model (u2netp, ~5 MB)
+python3 -c "from rembg import new_session; new_session('u2netp')" >/dev/null 2>&1 || true
+
 echo "assets ready"
