@@ -25,12 +25,12 @@ export async function build({ scene, camera, words }) {
   if (A.models.potted_plant_02) model('potted_plant_02', scene, { pos: [-1.5, 0, 1.2], height: 0.9 });
   house(scene, [-6, 0, 24], 10, 6, 7, '#e9e4d8', '#55606e', R); house(scene, [8, 0, 26], 9, 5.5, 7, '#dfe3e8', '#6a5547', R);
   // park sign, readable from his point of view (faces -z, toward him)
-  const sign = group(scene, [0.75, 0, 3.4]); sign.rotation.y = Math.PI + 0.25;
+  const sign = group(scene, [0.12, 0, 3.4]); sign.rotation.y = Math.PI + 0.06;
   const wood = pbr('fine_grained_wood', { repeat: [1, 1], color: '#a87b4f', fallback: std('#8a5f3a', 0.8) });
   for (const x of [-0.55, 0.55]) mesh(rbox(0.08, 1.5, 0.08), wood, [x, 0.75, 0], [0, 0, 0], sign);
   const signTex = canvasTex(1024, 420, (g, W, H) => {
     g.fillStyle = '#2f5d3a'; g.fillRect(0, 0, W, H); g.strokeStyle = '#e9dcb8'; g.lineWidth = 16; g.strokeRect(24, 24, W - 48, H - 48);
-    g.fillStyle = '#f4ead0'; g.textAlign = 'center'; g.font = '900 150px Nunito'; g.fillText(BRAND, W / 2, 215);
+    g.fillStyle = '#f4ead0'; g.textAlign = 'center'; g.font = '900 150px Nunito'; const tw = g.measureText(BRAND).width; if (tw > W - 110) g.font = `900 ${Math.floor(150 * (W - 110) / tw)}px Nunito`; g.fillText(BRAND, W / 2, 215);
     g.font = '900 96px Nunito'; g.fillText('PARK', W / 2, 340);
   });
   mesh(rbox(1.3, 0.55, 0.05), [wood, wood, wood, wood, std('#ffffff', 0.7, 0, { map: signTex }), wood], [0, 1.25, 0], [0, 0, 0], sign);
@@ -101,7 +101,12 @@ export async function build({ scene, camera, words }) {
   const rayMat = new THREE.MeshBasicMaterial({ color: '#fff0a0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const rays = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6), rayMat); HF.add(m); return m; });
   const between = (m, a, b) => { m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, a.distanceTo(b), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); };
-  // blink sweep band
+  // blink wipe: a bright band sweeping top -> bottom across each cornea (shader on a second shell)
+  const wipeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { band: { value: 2 }, a: { value: 0 } },
+    vertexShader: 'varying float vy; void main(){ vy = position.z; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float band,a; varying float vy; void main(){ float k = exp(-pow((vy/' + (ER_ * 1.05).toFixed(4) + ' - band)/0.18, 2.)); gl_FragColor = vec4(vec3(0.75,1.,1.)*k*a, k*a); }' });
+  const wipes = eyes.map(e => { const m = new THREE.Mesh(new THREE.SphereGeometry(ER_ * 1.05, 40, 20, 0, Math.PI * 2, 0, 0.62), wipeMat); m.rotation.x = Math.PI / 2; m.position.copy(e); m.renderOrder = 6; HF.add(m); return m; });
   const sweep = glow('#e8ffff', 0.03, HF);
   // dust
   const dustMat = new THREE.MeshStandardMaterial({ color: '#9a8a74', roughness: 1 });
@@ -143,7 +148,7 @@ export async function build({ scene, camera, words }) {
   const shots = [
     { t: 0, a: 'head', p0: [0.06, 0.03, 0.62], p1: [0.02, 0.02, 0.44], l: [0, 0.02, 0], fov: 30 },
     { t: w(4), a: 'eyeL', p0: [0.025, 0.004, 0.13], p1: [0.012, 0.002, 0.09], fov: 28 },
-    { t: w(7), a: 'root', p0: [-1.25, 0.95, 2.4], p1: [-0.9, 1.0, 2.0], l: [0, 1.45, 0], fov: 34 },
+    { t: w(7), cut: true, a: 'root', p0: [-1.25, 0.95, 2.4], p1: [-0.9, 1.0, 2.0], l: [0, 1.45, 0], fov: 34 },
     { t: w(13), a: 'head', p0: [0.5, -0.02, 0.78], p1: [0.4, -0.01, 0.64], l: [0.1, -0.01, 0.05], fov: 30 },
     { t: w(18), a: 'eyeL', p0: [0.07, 0.02, 0.11], p1: [0.05, 0.012, 0.08], l: [0, 0, 0.004], fov: 30 },
     { t: w(26), a: 'eye', p0: [0, 0.0, 0.24], p1: [0, 0.004, 0.29], l: [0, 0.004, 0], fov: 34 },
@@ -152,11 +157,11 @@ export async function build({ scene, camera, words }) {
     { t: w(42), a: 'eye', p0: [0, 0, 0.23], p1: [0, 0, 0.17], fov: 30 },
     { t: w(48), a: 'eyeL', p0: [0.03, -0.004, 0.095], p1: [0.018, -0.006, 0.075], fov: 28 },
     { t: w(53), a: 'eyeL', p0: [0.13, -0.045, 0.15], p1: [0.1, -0.05, 0.12], l: [0, -0.03, 0.01], fov: 32 },
-    { t: w(57), a: 'eye', p0: [0, -0.005, 0.035], p1: [0, -0.005, 0.08], l: [0.12, -0.45, 3.4], fov: 52 },
-    { t: w(64), a: 'eyeL', p0: [0.12, 0.03, 0.15], p1: [0.095, 0.025, 0.12], l: [0, 0, 0.03], fov: 32 },
+    { t: w(57), cut: true, a: 'eye', p0: [0, -0.005, 0.035], p1: [0, -0.005, 0.08], l: [0.12, -0.45, 3.4], fov: 52 },
+    { t: w(64), cut: true, a: 'eyeL', p0: [0.12, 0.03, 0.15], p1: [0.095, 0.025, 0.12], l: [0, 0, 0.03], fov: 32 },
     { t: w(72), a: 'eyeL', p0: [0.006, 0.006, 0.09], p1: [0.003, 0.003, 0.07], fov: 28 },
     { t: w(79), a: 'eyeL', p0: [0.09, 0.04, 0.17], p1: [0.07, 0.03, 0.14], l: [0, 0, 0.03], fov: 32 },
-    { t: w(88), a: 'root', p0: [1.25, 0.9, 2.1], p1: [0.85, 0.95, 1.75], l: [0, 1.4, 0], fov: 34 },
+    { t: w(88), fly: 0.6, a: 'root', p0: [1.25, 0.9, 2.1], p1: [0.85, 0.95, 1.75], l: [0, 1.4, 0], fov: 34 },
     { t: w(95), a: 'head', p0: [-0.06, -0.02, 0.78], p1: [-0.05, -0.03, 0.64], l: [-0.04, -0.07, 0.05], fov: 30 },
   ];
   const cam = shotCam(shots, t => pose(t), END);
@@ -201,7 +206,7 @@ export async function build({ scene, camera, words }) {
     });
     // blink sweep: a glowing band wiping top -> bottom across the eye, three passes
     const sv = pulse(t, w(74), w(79), 0.15), ph = ((t - w(74)) / 1.1) % 1;
-    sweep.visible = false && sv > 0; sweep.material.opacity = sv * (1 - ph * 0.3); sweep.scale.set(0.05, 0.012, 1);
+    sweep.visible = false; wipes.forEach(m => m.visible = sv > 0); wipeMat.uniforms.a.value = sv * 1.4; wipeMat.uniforms.band.value = 1.1 - 2.2 * smooth(ph); sweep.material.opacity = sv * (1 - ph * 0.3); sweep.scale.set(0.05, 0.012, 1);
     sweep.position.copy(front(EL, ER_ * 1.05)).add(V(0, 0.016 - 0.032 * smooth(ph), 0));
     // dust bounced by the tear film
     let hit = 0;
@@ -217,7 +222,7 @@ export async function build({ scene, camera, words }) {
     if (s) {
       const k = outBack(clamp((t - s.t0) / 0.3)), sec = lerp(s.s0, s.s1, clamp((t - s.run[0]) / (s.run[1] - s.run[0])));
       drawFace(sec, sec >= 59.99);
-      sw.position.copy(P.head).add(t > w(90) ? V(-0.09, -0.11, 0.3) : V(0.2, -0.12, 0.2));   // body frame: stays put when the head droops
+      sw.position.copy(P.head).add(t > w(90) ? V(-0.085, -0.095, 0.32) : V(0.2, -0.12, 0.2));   // body frame: stays put when the head droops
       sw.scale.setScalar(Math.max(0.001, k)); const c = cam.at(t).pos; sw.lookAt(c); sw.rotateZ(Math.sin(t * 2) * 0.05);
       pose(t);
     }
@@ -236,7 +241,7 @@ export async function build({ scene, camera, words }) {
     grade: { grain: 0.008, vig: 0.12 },
     aperture: t => 1 + 60 * smooth(seg(t, w(61), w(63) + 0.4)) * (t < w(64) ? 1 : 0),
     maxblur: t => (t >= w(57) && t < w(64) ? 0.006 + 0.05 * smooth(seg(t, w(61), w(63) + 0.4)) : 0.006),
-    focus: (t, d) => (t >= w(57) && t < w(64) ? 3.4 : d),
+    focus: (t, d) => (t >= w(57) && t < w(64) ? lerp(3.4, 0.15, smooth(seg(t, w(61), w(63) + 0.3))) : d),   // vision going blurry: focus collapses
     sfx, music: { level: 0 },
   };
 }

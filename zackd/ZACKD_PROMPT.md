@@ -73,6 +73,17 @@ But [twist/simpler route / "the question is…"]. You see, [the real-world fact 
   over the globe, a speedometer dial that slides in, a "PAUSED ⏸" freeze-frame on a TV screen in the courtroom (r3).
 
 ## 4. Camera: the signature
+
+**Measured with optical flow on every frame of r1–r3** (`refs/camera.json`):
+- **Hard cuts are rare:** r1 has 3 in 45 s, r2 none, r3 1 (plus the "PAUSED" TV inserts). Most "shot changes" are **camera flights**:
+  the camera travels from one framing to the next in **0.3–0.6 s** at **120–180 % of the frame per second**, with heavy motion
+  blur. Examples: the camera pushes into the cockpit window to reveal the pilot (r1 0:13.5), the thrown ball is followed until it
+  rushes the lens and lands in the orangutan shot (r3 0:07.9–0:09), and it dives from the globe down to the plane (r1 0:05).
+- **Between flights, the hold is never still:** a slow push-in of about **+5–9 % zoom per second**, plus a 3–10 %/s drift or pan and a little
+  roll (≤ 1°/s). Holds last 0.8–3 s, roughly one caption phrase.
+- **Use a hard cut** only for a change of location or time (sky → cockpit, zoo → courtroom) or for a POV switch.
+- **Implementation:** `engine/zd.js shotCam`. Each shot flies in from the previous one (`fly`, default 0.45 s, cubic in-out ease);
+  add `cut: true` for the rare hard cuts. The renderer adds 3–5 motion-blur sub-frames automatically during a flight.
 - **Never locked off.** Every shot has a constant slow move (dolly, orbit or push), 1.5–4 % of the frame per second.
 - **One shot per caption chunk, roughly.** Cuts every 0.8–2.5 s (r1: about 30 shots in 45 s). Hard cuts only, no dissolves.
 - **Low, close hero angles:** the camera sits at waist or chest height, 0.5–1.5 m from the character, often looking up slightly.

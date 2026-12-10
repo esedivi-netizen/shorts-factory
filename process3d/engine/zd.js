@@ -91,18 +91,27 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot' } = {}
 // stays locked on the eye even when the idle animation sways the head. Every shot drifts p0 -> p1 (never static).
 export function shotCam(shots, anchors, end) {
   const S = shots.slice().sort((a, b) => a.t - b.t);
-  const at = t => {
-    let i = 0; while (i + 1 < S.length && S[i + 1].t <= t) i++;
+  const shotPose = (i, t, P) => {   // pose of shot i at time t (its own drift progress), anchored to the character at t
     const s = S[i], t1 = S[i + 1] ? S[i + 1].t : end, k = (s.ease || smoother)(clamp((t - s.t) / Math.max(0.1, t1 - s.t)));
-    const P = anchors(t), base = s.a === 'world' ? new THREE.Vector3() : P[s.a].clone();
+    const base = s.a === 'world' ? new THREE.Vector3() : P[s.a].clone();
     const fr = s.a.startsWith('eye') ? [P.left, P.up, P.fwd] : null;   // eye close-ups ride the head; head/body shots use the body (world) frame
     const off = v => fr ? fr[0].clone().multiplyScalar(v[0]).add(fr[1].clone().multiplyScalar(v[1])).add(fr[2].clone().multiplyScalar(v[2])) : new THREE.Vector3(...v);
     const p0 = s.p0, p1 = s.p1 || s.p0, l0 = s.l || [0, 0, 0], l1 = s.l1 || l0;
     const pos = base.clone().add(off([lerp(p0[0], p1[0], k), lerp(p0[1], p1[1], k), lerp(p0[2], p1[2], k)]));
     const look = base.clone().add(off([lerp(l0[0], l1[0], k), lerp(l0[1], l1[1], k), lerp(l0[2], l1[2], k)]));
-    let fov = lerp(s.fov ?? 35, s.fov1 ?? s.fov ?? 35, k);
+    const fov = lerp(s.fov ?? 35, s.fov1 ?? s.fov ?? 35, k);
     if (s.shake) { const a = t - s.t, e = s.shake * Math.exp(-a * 1.5); pos.x += Math.sin(t * 61) * e; pos.y += Math.sin(t * 47 + 1) * e; }
     return { pos, look, fov, roll: s.roll || 0 };
+  };
+  // Zack D transitions (measured on the refs): hard cuts are rare (1-3 per film); the camera FLIES from one framing to
+  // the next in 0.3-0.6 s with heavy motion blur (120-180 % of the frame per second), then holds with a slow push.
+  // A shot with cut: true hard-cuts instead; fly sets the flight length.
+  const at = t => {
+    let i = 0; while (i + 1 < S.length && S[i + 1].t <= t) i++;
+    const P = anchors(t), s = S[i], cur = shotPose(i, t, P), fly = i > 0 && !s.cut ? (s.fly ?? 0.45) : 0;
+    if (!fly || t - s.t >= fly) return cur;
+    const prev = shotPose(i - 1, t, P), x = clamp((t - s.t) / fly), e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    return { pos: prev.pos.lerp(cur.pos, e), look: prev.look.lerp(cur.look, e), fov: lerp(prev.fov, cur.fov, e), roll: lerp(prev.roll, cur.roll, e) };
   };
   return {
     at, cuts: S.map(s => s.t),
