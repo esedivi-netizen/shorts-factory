@@ -43,6 +43,7 @@ for m in man.get("models", []):
         get(inc["url"], os.path.join(d, rel))
     print("model", m)
 for n, url in man.get("people", {}).items():   # Mixamo-rigged characters from the three.js examples (MIT repo)
+    if url == "local": continue   # built by tools/make_people.py
     get(url, os.path.join(OUT, "people", f"{n}.glb")); print("person", n)
 total = sum(os.path.getsize(os.path.join(a, b)) for a, _, bs in os.walk(OUT) for b in bs)
 print(f"ph/: {total / 1e6:.0f} MB")

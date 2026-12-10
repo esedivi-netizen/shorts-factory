@@ -30,6 +30,8 @@
     "Soldier": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/models/gltf/Soldier.glb",
     "Xbot": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/models/gltf/Xbot.glb",
     "hand_left": "https://raw.githubusercontent.com/immersive-web/webxr-input-profiles/main/packages/assets/profiles/generic-hand/left.glb",
-    "hand_right": "https://raw.githubusercontent.com/immersive-web/webxr-input-profiles/main/packages/assets/profiles/generic-hand/right.glb"
+    "hand_right": "https://raw.githubusercontent.com/immersive-web/webxr-input-profiles/main/packages/assets/profiles/generic-hand/right.glb",
+    "Maya": "local",
+    "Leo": "local"
   }
 }

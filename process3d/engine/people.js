@@ -13,7 +13,15 @@ export function walker(scene, { who = 'Michelle', animsFrom = 'Soldier', height 
   const src = A.people[who], an = A.people[animsFrom];
   if (!src || !an) return null;
   const body = SkeletonUtils.clone(src.scene), root = new THREE.Group(); root.add(body); scene.add(root);
-  body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  body.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    // MakeHuman exports every material as alpha-blended: make skin and cloth solid, cut hair and lashes out with alpha-test
+    for (const m of [].concat(o.material)) {
+      const cut = /hair|brow|lash|ponytail|bob|braid|short0/i.test(m.name);
+      m.transparent = false; m.depthWrite = true; m.alphaTest = cut ? 0.5 : 0; if (!cut) m.opacity = 1;
+      m.side = cut ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true;
+    }
+  });
   body.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(body, true); body.scale.multiplyScalar(height / (box.max.y - box.min.y));
   const mixer = new THREE.AnimationMixer(body);
   const clip = n => onlyRotations(an.animations.find(a => a.name.toLowerCase() === n));
