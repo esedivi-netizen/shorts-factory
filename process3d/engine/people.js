@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { A } from './assets.js';
 import { clamp, lerp, smooth, rbox, V } from './lib.js';
 
-const onlyRotations = clip => new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter(t => t.name.endsWith('.quaternion')));
+const onlyRotations = clip => new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.filter(t => t.name.endsWith('.quaternion') && !/Hips/.test(t.name)));
 
 // path: [{t, x, z}] keyframes (walks in a straight line between keys, idles while a key holds).
 // carry: an Object3D kept upright under the right hand.
@@ -53,7 +53,7 @@ export function glove(scene, { leather = '#e0b23a', sleeve = '#2f4a6e', left = f
   for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.03, 0.0105, 8, 16, Math.PI * 1.35), lm, [-0.032 + i * 0.021, 0, 0], [0, Math.PI / 2, 0.55]); // fingers around the rod
   add(new THREE.CapsuleGeometry(0.012, 0.04, 4, 8), lm, [left ? 0.05 : -0.05, -0.015, 0.03], [0.9, 0, left ? -0.5 : 0.5]);  // thumb
   add(new THREE.CylinderGeometry(0.05, 0.045, 0.09, 16), lm, [0, 0.03, 0.12], [Math.PI / 2 - 0.5, 0, 0]);                  // gauntlet cuff
-  add(new THREE.CylinderGeometry(0.052, 0.058, 0.45, 16), sm, [0, 0.15, 0.33], [Math.PI / 2 - 0.5, 0, 0]);                 // sleeve
+  add(new THREE.CylinderGeometry(0.045, 0.05, 0.2, 16), sm, [0, 0.09, 0.21], [Math.PI / 2 - 0.5, 0, 0]);                 // sleeve
   g.visible = false; scene.add(g); return g;
 }
 

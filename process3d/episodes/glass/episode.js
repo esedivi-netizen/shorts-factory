@@ -388,6 +388,7 @@ export function build({ scene, words }) {
       const ax = toW(pipe, 0, 1, 0).sub(toW(pipe, 0, 0, 0));
       for (const [g, d] of [[gL, 0.62], [gR, 0.95]]) { const pt = toW(pipe, 0, d, 0); grip(g, pt, ax, side(pt)); }
     }
+    for (const g of [gL, gR]) if (g.visible && g.position.distanceTo(eye) < 0.55) g.visible = false;   // never fill the lens
   });
 
   // ---------------------------------------------------------------- camera
