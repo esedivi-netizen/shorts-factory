@@ -19,8 +19,8 @@ same trick with **our own** channel name (`BRAND` in the episode config), never 
 
 ## 1. Script: copy this exactly
 
-**Shape (always):** HOOK → MECHANISM/STORY → "BUT"/TWIST → PAYOFF. 60–130 words, 2.3–2.6 words/s
-(r1: 108 words / 45 s; r2: 52 / 23 s; r3: 127 / 53 s). Narration starts on frame 0 with no intro, no title card and no "subscribe".
+**Shape (always):** HOOK → MECHANISM/STORY → "BUT"/TWIST → PAYOFF. 65–150 words, 2.8–3.2 words/s
+(r1: 144 words / 45.6 s; r2: 66 / 22.9 s; r3: 149 / 53.5 s; word timings in `refs/words.json`). Narration starts on frame 0 with no intro, no title card and no "subscribe".
 
 **Hook (first sentence, 0–5 s): pick one pattern:**
 1. *Second-person hypothetical question:* "If you're afraid of the dark, could you hop in a plane and chase the sunset, avoiding nighttime forever?"
@@ -91,13 +91,13 @@ But [twist/simpler route / "the question is…"]. You see, [the real-world fact 
 - **Comedy beats:** someone sleeps in the cockpit on "take breaks", the person shrugs or clutches their head at the verdict.
 
 ## 6. Sound
-- **Voice:** calm, friendly, slightly smiling male narrator at about 150 wpm. Kokoro `am_michael` (or `am_adam`) at speed 1.0, pitch normal.
+- **Voice:** calm, friendly, slightly smiling male narrator at about 175 wpm. Kokoro `am_michael` (or `am_adam`) at speed 1.1, pitch normal.
   Breaths are trimmed, with 0.15–0.3 s between sentences.
 - **Bed:** a soft, low ambient bed or none at all (r2 has no music). Diegetic sound effects carry it: jet roar, wind, crowd murmur,
   ball thump, crack, gavel, whoosh on fast camera moves, buzz for vibration. Everything is synthesised (see `common/`).
 
 ## 7. Pipeline (code-only, free)
-1. **Script:** write it from the template in §1 and get it to the target length at 2.4 words/s.
+1. **Script:** write it from the template in §1 and get it to the target length at 3.0 words/s.
 2. **Voice and timings:** `process3d/tools/voice.py` (Kokoro) gives `voice.wav` + `words.json`. Group the words into 1–3 word caption
    chunks at punctuation and pauses, and give each chunk one shot.
 3. **Assets** (everything must be free to use):
