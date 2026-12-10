@@ -54,23 +54,30 @@ if (mode === 'cues') {   // export the episode's sound plan for tools/mix.py
   const out = path.resolve(arg('out', path.join(ROOT, `out/${ep}.mp4`))); fs.mkdirSync(path.dirname(out), { recursive: true });
   const probe = await openPage(); const dur = await probe.page.evaluate('window.FILM.duration'); await probe.browser.close();
   const fps = 30, f0 = Math.round(+arg('from', 0) * fps), f1 = Math.round(+arg('to', dur) * fps), N = +arg('workers', 3);
-  const per = Math.ceil((f1 - f0) / N), tmp = path.join(path.dirname(out), `.parts-${ep}`); fs.mkdirSync(tmp, { recursive: true });
-  const started = Date.now(); let done = 0;
-  const work = async (w) => {
-    const a = f0 + w * per, b = Math.min(f1, a + per); if (a >= b) return null;
-    const part = path.join(tmp, `p${w}.mp4`);
-    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-      '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', part], { stdio: ['pipe', 'inherit', 'inherit'] });
+  // resumable: the film is cut into 3 s chunks, each saved as its own mp4; finished chunks are skipped on a re-run
+  const CH = 90, tmp = path.join(path.dirname(out), `.parts-${ep}-${f0}-${f1}`); fs.mkdirSync(tmp, { recursive: true });
+  const chunks = []; for (let a = f0; a < f1; a += CH) chunks.push([a, Math.min(f1, a + CH)]);
+  const partOf = ([a]) => path.join(tmp, `c${String(a).padStart(6, '0')}.mp4`);
+  const todo = chunks.filter(c => !fs.existsSync(partOf(c)));
+  console.log(`${chunks.length - todo.length}/${chunks.length} chunks already done`);
+  const started = Date.now(); let done = 0; const total = todo.reduce((n, [a, b]) => n + b - a, 0);
+  const work = async () => {
     const { browser, page } = await openPage();
-    for (let f = a; f < b; f++) {
-      const buf = await shot(page, f / fps);
-      if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
-      if (++done % 30 === 0) { const s = (Date.now() - started) / 1000; console.log(`${done}/${f1 - f0} frames, ${(s / done).toFixed(2)} s/frame, eta ${((f1 - f0 - done) * s / done / 60).toFixed(1)} min`); }
+    for (let c; (c = todo.shift());) {
+      const [a, b] = c, part = partOf(c), tmpPart = part.replace('.mp4', '.tmp.mp4');
+      const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', tmpPart], { stdio: ['pipe', 'inherit', 'inherit'] });
+      for (let f = a; f < b; f++) {
+        const buf = await shot(page, f / fps);
+        if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
+        if (++done % 30 === 0) { const s = (Date.now() - started) / 1000; console.log(`${done}/${total} frames, ${(s / done).toFixed(2)} s/frame, eta ${((total - done) * s / done / 60).toFixed(1)} min`); }
+      }
+      ff.stdin.end(); await new Promise(r => ff.on('close', r)); fs.renameSync(tmpPart, part);
     }
-    await browser.close(); ff.stdin.end(); await new Promise(r => ff.on('close', r));
-    return part;
+    await browser.close();
   };
-  const parts = (await Promise.all([...Array(N).keys()].map(work))).filter(Boolean);
+  await Promise.all([...Array(N).keys()].map(work));
+  const parts = chunks.map(partOf);
   fs.writeFileSync(path.join(tmp, 'list.txt'), parts.map(p => `file '${p}'`).join('\n'));
   const audio = ['mix.wav', 'voice.wav'].map(f => path.join(ROOT, 'episodes', ep, f)).find(f => fs.existsSync(f));
   const aargs = audio ? ['-ss', String(f0 / fps), '-i', audio, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-shortest'] : [];
