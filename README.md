@@ -7,10 +7,11 @@ no paid generators, no stock-photo keys.
 |---|---|
 | `skit/` | **No-narrator character skits** ("Ordering Coffee: Now vs. Then..."): cartoon characters on real 360-photo locations, a voice per character, talking mouths, shot/reverse-shot cuts, subtitles, era cards, stamps, synthesised SFX and period music |
 | `explainer/` | **Narrated fact explainers** (FIFA golden-goal style): voiceover, word-by-word captions, scoreboards, running clocks, slam stamps, zoom/pan, SFX + music |
-| `three_d/` | **Realistic 3D characters** (Blender + MakeHuman), lit by the same real locations. Work in progress |
+| `three_d/` | **Realistic 3D characters** (Blender + MakeHuman): body shape, real eyes, teeth, skin with pores, strand hair/brows/stubble, period clothing, expressions (`neutral talk shock annoyed proud angry disgust blink`), lit by real locations. `python three_d/character.py keeper shock` |
 | `common/` | Shared: synthesised sound effects/music (`sfx.py`), narrated voiceover tool (`voiceover.py`) |
 | `notebooks/render_on_gpu.ipynb` | One-click rendering on a **free GPU** (Kaggle or Google Colab) |
 | `docs/playbook.md` | Style analysis of the reference videos + production playbook |
+| `.claude/skills/make-short/` | Step-by-step instructions for Claude (any account) to make a new video |
 
 ## Quick start
 ```bash
