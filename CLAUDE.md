@@ -62,6 +62,11 @@ python common/talking_object.py obj.png "speech" out.mp4 --bg assets/bg/x.jpg  #
 # Then use timings from ref.json to sync cuts in moviepy
 ```
 
+## process3d ("how it's made in your backyard" 3D Shorts)
+- `process3d/README.md`: the format guide, measured from the references, plus the workflow. Engine `engine/{lib,overlay,main}.js` (three.js, headless Chromium).
+- Episode template: `process3d/episodes/glass/` (`script.txt`, `episode.js`: stations, `upd` animations, camera `K()`, labels `L()`, sfx cues).
+- Run: `python3 process3d/tools/voice.py <ep_dir>` → `node process3d/tools/render.mjs cues <ep>` → `python3 process3d/tools/mix.py <ep>` → `node process3d/tools/render.mjs video <ep>` (about 0.6 s per frame). Look-dev: `process3d/tools/sheet.sh <ep> out.jpg`.
+
 ## story-shorts-3d (cartoon-in-3D-set football Shorts)
 - `story-shorts-3d/`: the Remotion + three.js engine and skill. Read `SKILL.md`, then `references/viral-playbook.md` and `references/character-likeness.md`.
 - Stories: `stories/anfield/` (Liverpool vs Blind FC, finished), `stories/kaiser/kits.py` (club kits with original badges). Helpers: `stories/lib/football.py`.

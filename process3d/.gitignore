@@ -1,0 +1,5 @@
+node_modules/
+out/
+episodes/*/voice.wav
+episodes/*/mix.wav
+ph/
