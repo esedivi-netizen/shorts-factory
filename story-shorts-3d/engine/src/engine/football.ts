@@ -82,7 +82,7 @@ const BRANDS: [string, string, string][] = [["ORBIT AIR", "#1f5fd0", "#ffffff"],
   // fictional Brazilian brands (boards: [...] to pick them)
   ["AÇAÍ BOM", "#4b1f6b", "#f7d117"], ["SAMBA TEL", "#169b45", "#ffffff"], ["CARIOCA AIR", "#1f4fa3", "#f7d117"], ["PRAIA COLA", "#f7d117", "#169b45"], ["RIO BANCO", "#0f3a2a", "#ffffff"]];
 const boardTex = (names?: string[]) => {
-  const list: [string, string, string][] = names ? names.map((n) => BRANDS.find((b) => b[0] === n) ?? [n, "#111118", "#ffd23a"]) : BRANDS.slice(0, 6); // unknown names = channel boards (e.g. "@FOOTBALLESE")
+  const list: [string, string, string][] = names ? names.map((n) => n.includes("|") ? (n.split("|") as [string, string, string]) : BRANDS.find((b) => b[0] === n) ?? [n, "#111118", "#ffd23a"]) : BRANDS.slice(0, 6); // unknown names = channel boards (e.g. "@FOOTBALLESE")
   const [c, g] = canvas(512 * list.length, 96);
   list.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * 512, 0, 512, 96); g.fillStyle = fg; g.font = `900 54px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, i * 512 + 256, 50); g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(i * 512 + 508, 0, 4, 96); });
   // LED pixel grid
@@ -214,7 +214,7 @@ export const laserTrack = (o: O): SetBuild => {
   const Z0 = 18, Z1 = -70, LEN = Z0 - Z1, X0 = -5.6, X1 = 5.6;
   // track surface + markings painted on one canvas (80 px per metre across, 40 px per metre along)
   const [c, g] = canvas(896, 3520), ppx = 896 / (X1 - X0), ppz = 3520 / LEN;
-  g.fillStyle = "#b9543c"; g.fillRect(0, 0, 896, 3520);
+  g.fillStyle = o.school ? "#a65a44" : "#b9543c"; g.fillRect(0, 0, 896, 3520);
   const r = rng(7); for (let i = 0; i < 26000; i++) { g.fillStyle = r() < 0.5 ? "rgba(90,30,20,0.18)" : "rgba(255,200,170,0.12)"; g.fillRect(r() * 896, r() * 3520, 2, 2); }
   const X = (x: number) => (x - X0) * ppx, Zp = (z: number) => (Z0 - z) * ppz;
   g.fillStyle = "#f6f1e8";
@@ -235,6 +235,24 @@ export const laserTrack = (o: O): SetBuild => {
   // the pitch lines on the infield + a goal far off (it is a football stadium)
   const lm = M(LINE, { flat: true }); for (const [w, d, x, z] of [[0.12, 100, 14, -20], [60, 0.12, 44, -20]] as number[][]) { const m = P(w, d, lm, [x, 0.012, z], [-Math.PI / 2, 0, 0]); m.layers.set(NOINK); root.add(m); }
   root.add(at(K.goal({}), [44, 0, -62], 0));
+  if (o.school) { /* muted reference track colour */ }
+  if (o.school) {
+    // reference look: a quiet school track - low-poly trees, a fence, a school block, open sky; no crowd
+    const [wc, wg] = canvas(1024, 512); wg.fillStyle = "#e6dccb"; wg.fillRect(0, 0, 1024, 512);
+    for (let fl = 0; fl < 3; fl++) for (let i = 0; i < 12; i++) { const x = 30 + i * 82, y = 40 + fl * 160;
+      wg.fillStyle = "#6f7f8c"; wg.fillRect(x, y, 60, 90); wg.fillStyle = "rgba(255,255,255,0.35)"; wg.fillRect(x + 4, y + 4, 24, 82); wg.fillStyle = "#cfc3ae"; wg.fillRect(x - 4, y + 90, 68, 8); }
+    wg.fillStyle = "#3a3a44"; wg.font = `900 56px ${FONT}`; wg.textAlign = "center"; wg.fillText("SCHOOL", 512, 30 + 8);
+    const wall = M(tex(wc), { key: "school_wall" });
+    const block = (w: number, h: number, d: number, p: V3, ry: number) => { const g = group(Bf(w, h, d, M("#e2d7c4"), [0, 0, 0]), Bf(w + 0.6, 0.5, d + 0.6, M("#a99c88"), [0, h, 0])); g.add(P(w * 0.98, h * 0.92, wall, [0, h / 2, d / 2 + 0.02])); return at(g, p, ry); };
+    root.add(block(60, 11, 12, [-34, 0, -30], 90));
+    root.add(block(50, 9, 12, [24, 0, Z1 - 16], 0));
+    for (let z = Z0 + 4; z > Z1; z -= 4.2) root.add(at(K.fence({ w: 4.2, color: "#7c8a86" }), [X0 - 2.2, 0, z - 2.1], 90));
+    root.add(at(K.fence({ w: 40, color: "#7c8a86" }), [14, 0, Z1 + 2], 0));
+    const tr = rng(11);
+    for (let i = 0; i < 22; i++) root.add(at(K.tree({ s: 1.6 + tr() * 0.9, leaf: tr() < 0.5 ? "#557f39" : "#4a7434" }), [X0 - 6 - tr() * 10, 0, Z0 - i * 4.4 - tr() * 2]));
+    for (let i = 0; i < 12; i++) root.add(at(K.tree({ s: 1.8 + tr() * 0.8, leaf: tr() < 0.5 ? "#5a8a3c" : "#4c7a36" }), [-6 + i * 6 + tr() * 2, 0, Z1 - 4 - tr() * 4]));
+    for (let i = 0; i < 8; i++) root.add(at(K.tree({ s: 1.8 + tr() * 0.8 }), [30 + tr() * 30, 0, Z0 + 6 + tr() * 10]));
+  } else {
   // boards along the outside of the track and behind the finish
   root.add(at(adBoards(90, o.boards), [X0 - 1.2, 0, -20], 90));
   root.add(at(adBoards(60, o.boards), [14, 0, Z1 + 4], 0));
@@ -252,6 +270,7 @@ export const laserTrack = (o: O): SetBuild => {
   root.add(at(fanStand({ w: 140, rows: 14, teams, cheer, seed: 7 }), [86, 0, -20], -90));
   if (o.stadiumBoard) root.add(at(scoreboard({ home: o.home, away: o.away, title: o.title, sub: o.sub, clock: o.clock, scores: o.scores, w: 7, pole: 4 }), [-2, 15.5, Z1 - 10], 0));
   for (const [x, z, rr] of [[-12, -80, 30], [60, -80, -30], [-12, 30, 150], [60, 30, -150]] as V3[]) root.add(at(K.floodlight({ h: 30 }), [x, 0, z], rr));
+  }
   if (!o.noMachine) root.add(at(K.laserMachine({}), [0, 0, -46], 0));
   root.add(tufts([X1 + 0.4, X1 + 8, -60, 16], 3800, []));
   const lane = (n: number) => -4.27 + (n - 1) * 1.22;

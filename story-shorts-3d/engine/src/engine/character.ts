@@ -6,7 +6,7 @@
 export const INK = "#1c1a24";
 const MOUTH = "#5a1e28", TONGUE = "#e86e78", WHITE = "#ffffff";
 
-export type Hair = "none" | "short" | "side" | "bowl" | "spiky" | "balding" | "long" | "bun" | "curly" | "ponytail" | "mohawk" | "fringe" | "afro" | "dreads" | "buzz" | "slick" | "cone";
+export type Hair = "none" | "short" | "side" | "bowl" | "spiky" | "balding" | "long" | "bun" | "curly" | "ponytail" | "mohawk" | "fringe" | "afro" | "dreads" | "buzz" | "slick" | "cone" | "killua" | "minato" | "leecut" | "zoro" | "kizaru" | "whis";
 export type Hat = "none" | "cap" | "official" | "crown" | "helmet" | "tophat" | "police" | "chef" | "beanie" | "hardhat" | "headband" | "wizard" | "turban";
 export type Outfit = "suit" | "shirt" | "jersey" | "robe" | "dress" | "hoodie" | "labcoat" | "uniform" | "tshirt" | "armor";
 export type Build = "adult" | "kid" | "stout" | "tall";
@@ -27,11 +27,13 @@ export type CharSpec = {
   stripes?: boolean;      // vertical color2 stripes on a jersey / shirt
   hoops?: boolean;        // horizontal color2 hoops on a jersey / shirt
   shorts?: string;        // jersey shorts colour (default color2)
-  badge?: { color: string; color2?: string; text?: string; star?: boolean } | null; // ORIGINAL shield badge (never a real crest)
+  badge?: { color: string; color2?: string; text?: string; star?: boolean; crest?: "ars" | "rma" } | null; // ORIGINAL shield badge (never a real crest)
   blush?: boolean;        // always-on pink cheeks (the football reference look)
   lanyard?: boolean; glasses?: boolean; eyeshade?: string | null; mustache?: string | null; beard?: string | null; earrings?: boolean;
   build?: Build; height?: number; // metres (default adult 1.72, kid 1.2)
   headShape?: "round" | "bean" | "wide" | "egg";
+  bean?: boolean;
+  sleeves?: string; trim?: string; sponsor?: string; // jersey sleeve colour, collar/side trim colour, chest sponsor text         // capsule-body style: round head on a pill body, thin ink legs, no arms at rest
   brows?: boolean;        // always show brows (expressive characters)
   // power-race gear (original takes on anime archetypes; never exact costumes or symbols)
   gear?: ("swords" | "cape" | "coat" | "staff" | "ring" | "weights" | "plate" | "scar" | "shades" | "sash")[];
@@ -58,7 +60,7 @@ export const mixHex = (a: string, b: string, t: number) => {
 };
 const darker = (c: string, k: number) => mixHex(c, "#2a2350", 1 - k);
 
-const DEF: Required<Omit<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb">> & Pick<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb"> = {
+const DEF: Required<Omit<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "bean" | "sleeves" | "trim" | "sponsor" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb">> & Pick<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "bean" | "sleeves" | "trim" | "sponsor" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb"> = {
   skin: "#f4f1ec", hair: "short", hairColor: "#22202a", hat: "none", hatColor: "#2b2b33", outfit: "shirt", color: "#4a8fd8", color2: "#ffffff",
   tie: null, pants: "#2b3040", shoes: INK, number: undefined, lanyard: false, glasses: false, eyeshade: null, mustache: null, beard: null, earrings: false,
   build: "adult", height: 1.72, headShape: "round", brows: false,
@@ -76,10 +78,10 @@ const geom = (b: Build) => {
 class Pen {
   constructor(public g: CanvasRenderingContext2D) {}
   path(pts: P2[], close = true) { const g = this.g; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); }
-  fill(pts: P2[], col: string, ol = 11, ink = INK) { this.path(pts); const g = this.g; g.fillStyle = col; g.fill(); if (ol) { g.lineWidth = ol; g.strokeStyle = ink; g.lineJoin = "round"; g.stroke(); } }
+  fill(pts: P2[], col: string, ol = 8, ink = INK) { this.path(pts); const g = this.g; g.fillStyle = col; g.fill(); if (ol) { g.lineWidth = ol; g.strokeStyle = ink; g.lineJoin = "round"; g.stroke(); } }
   stroke(pts: P2[], w: number, col = INK, close = false) { const g = this.g; this.path(pts, close); g.lineWidth = w; g.strokeStyle = col; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(); }
   dot(x: number, y: number, r: number, col = INK) { const g = this.g; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
-  ell(x: number, y: number, rx: number, ry: number, col: string, ol = 11, rot = 0) { const g = this.g; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fillStyle = col; g.fill(); if (ol) { g.lineWidth = ol; g.strokeStyle = INK; g.stroke(); } }
+  ell(x: number, y: number, rx: number, ry: number, col: string, ol = 8, rot = 0) { const g = this.g; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fillStyle = col; g.fill(); if (ol) { g.lineWidth = ol; g.strokeStyle = INK; g.stroke(); } }
   /** soft crescent shading on the side away from the light, clipped to the shape */
   crescent(pts: P2[], cx: number, cy: number, R: number, light: number, col: string, k = 0.16) {
     const g = this.g; g.save(); this.path(pts); g.clip();
@@ -166,7 +168,7 @@ const limb = (x: number, y: number, side: number, [a, b]: [number, number], len:
 
 // ------------------------------------------------------------------ the drawing
 export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: CharState) {
-  const S = fullSpec(spec), G = geom(S.build), p = new Pen(g), L = poseLimbs(st.pose, st.phase);
+  const S = fullSpec(spec), G = S.bean ? { hx: 300, hy: 250, hr: 150, hv: 146, sh: 370, hip: 690, tw: 270, tb: 270, arm: 120, leg: 275, legGap: 36 } : geom(S.build), p = new Pen(g), L = poseLimbs(st.pose, st.phase);
   const light = st.light >= 0 ? 1 : -1, look = Math.max(-1, Math.min(1, st.look));
   const drop = L.sitDrop ? 190 : 0, bob = L.bob;
   const hx = G.hx + look * 6, hy = G.hy + drop + bob, sh = G.sh + drop + bob, hip = G.hip + drop + bob * 0.6;
@@ -198,9 +200,10 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
       const ang = side < 0 ? L.ll : L.rl, ch = limb(300 + side * G.legGap, legY0, side, [ang[0], -ang[1]], legLen / 2);
       if (L.sitDrop) { ch[1] = [300 + side * (G.legGap + 22), legY0 + legLen * 0.35]; ch[2] = [300 + side * (G.legGap + 16), 960]; }
       const pantsCol = S.outfit === "jersey" ? (S.shorts ?? S.color2) : S.pants;
-      if (S.outfit === "jersey") { p.stroke([ch[0], ch[1]], 26, INK); p.stroke([ch[0], ch[1]], 15, pantsCol); p.stroke([ch[1], ch[2]], 11); if (S.socks) { const k = ch[1], f2 = ch[2], m: P2 = [k[0] + (f2[0] - k[0]) * 0.25, k[1] + (f2[1] - k[1]) * 0.25]; p.stroke([m, f2], 19, INK); p.stroke([m, f2], 11, S.socks); } }
+      if (S.bean) { p.stroke(ch, 9); if (S.socks) { const k = ch[1], f2 = ch[2], m: P2 = [k[0] + (f2[0] - k[0]) * 0.35, k[1] + (f2[1] - k[1]) * 0.35]; p.stroke([m, f2], 13, INK); p.stroke([m, f2], 6, S.socks); } }
+      else if (S.outfit === "jersey") { p.stroke([ch[0], ch[1]], 26, INK); p.stroke([ch[0], ch[1]], 15, pantsCol); p.stroke([ch[1], ch[2]], 11); if (S.socks) { const k = ch[1], f2 = ch[2], m: P2 = [k[0] + (f2[0] - k[0]) * 0.25, k[1] + (f2[1] - k[1]) * 0.25]; p.stroke([m, f2], 19, INK); p.stroke([m, f2], 11, S.socks); } }
       else p.stroke(ch, 11);
-      const f = ch[2]; p.ell(f[0] + side * 12, f[1] + 2, 26, 13, S.outfit === "jersey" ? (S.boots ?? INK) : S.shoes, S.boots ? 4 : 0);
+      const f = ch[2]; p.ell(f[0] + side * (S.bean ? 8 : 12), f[1] + 2, S.bean ? 20 : 26, S.bean ? 10 : 13, S.outfit === "jersey" ? (S.boots ?? INK) : S.shoes, S.boots ? 4 : 0);
     }
   } else {
     for (const side of [-1, 1]) p.ell(300 + side * 32, 966, 26, 12, S.shoes, 0);
@@ -214,7 +217,7 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   // ---- torso / clothing
   const tTop = sh - 30, tBot = robe ? 955 : hip + 25, tw = G.tw / 2, tb = G.tb / 2;
   const torso: P2[] = robe ? [[300 - tw, tTop + 40], [300 + tw, tTop + 40], [300 + tb + 60, tBot], [300 - tb - 60, tBot]] : [];
-  const body = robe ? superEll(300, (tTop + tBot) / 2, tw + 40, (tBot - tTop) / 2, 4, 6, -0.25) : rrect(300 - tw, tTop, 300 + tw, tBot, tw * 0.85, tw * 0.6);
+  const body = S.bean ? rrect(300 - tw, tTop, 300 + tw, robe ? tBot : hip + 30, tw * 0.98, tw * 0.75) : robe ? superEll(300, (tTop + tBot) / 2, tw + 40, (tBot - tTop) / 2, 4, 6, -0.25) : rrect(300 - tw, tTop, 300 + tw, tBot, tw * 0.85, tw * 0.6);
   void torso;
   const cloth = S.outfit === "labcoat" ? "#f6f6f2" : S.color;
   p.fill(body, cloth);
@@ -235,19 +238,27 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (S.outfit === "tshirt") p.stroke(superEll(300, tTop + 6, 38, 22, 2, 2).slice(36), 6, darker(cloth, 0.6));
   if (S.stripes) { g.fillStyle = S.color2; for (let x = 300 - tw + 22; x < 300 + tw; x += 58) g.fillRect(x, tTop - 10, 26, tBot - tTop + 20); }
   if (S.hoops) { g.fillStyle = S.color2; for (let y = tTop + 34; y < tBot; y += 56) g.fillRect(300 - tw - 30, y, 2 * tw + 60, 26); }
+  if (S.outfit === "jersey" && !st.back) {
+    if (S.bean && S.sleeves) { g.fillStyle = S.sleeves; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(300 + sd * tw, tTop + 150, 62, 150, 0, 0, Math.PI * 2); g.fill(); } }
+    if (S.bean && S.trim) for (const sd of [-1, 1]) p.stroke([[300 + sd * (tw - 66), tTop + 40], [300 + sd * (tw - 58), hip - 60]], 8, S.trim);
+    if (S.sponsor) { const [a, b] = S.sponsor.split("|"); g.fillStyle = S.color === "#f6f4ee" || S.color === "#e3dd3a" ? "#1d2a6e" : "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `italic 900 32px Montserrat`; g.fillText(a, 300, tTop + 150); if (b) { g.font = `italic 800 16px Montserrat`; g.fillText(b, 300, tTop + 180); } }
+  }
+  if (S.bean && !robe) { g.fillStyle = S.outfit === "jersey" ? (S.shorts ?? S.color2) : S.pants; g.fillRect(300 - tw - 10, hip - 50, 2 * tw + 20, 120); p.stroke([[300 - tw - 10, hip - 50], [300 + tw + 10, hip - 50]], 6, INK); }
   if (S.outfit === "jersey") {
     const numCol = S.stripes || S.hoops ? "#1c1c28" : S.color2;
     if (!st.back) {
       p.fill([[300 - 44, tTop], [300 + 44, tTop], [300 + 30, tTop + 30], [300, tTop + 44], [300 - 30, tTop + 30]], S.stripes ? "#1c1c28" : S.color2, 5);
-      for (const side of [-1, 1]) p.stroke([[300 + side * tw * 0.85, tTop + 10], [300 + side * tw * 1.05, tTop + 120]], 16, S.color2);
+      if (!S.bean) for (const side of [-1, 1]) p.stroke([[300 + side * tw * 0.85, tTop + 10], [300 + side * tw * 1.05, tTop + 120]], 16, S.color2);
       if (S.badge) {
         const bx = 345, by = tTop + 62, B = S.badge;
+        if (B.crest) { drawCrest(p, g, B.crest, S.bean ? 360 : 345, by + 22, S.bean ? 1.5 : 1); } else {
         p.fill([[bx - 19, by], [bx + 19, by], [bx + 19, by + 22], [bx, by + 42], [bx - 19, by + 22]], B.color, 4);
         p.fill([[bx - 12, by + 6], [bx + 12, by + 6], [bx + 12, by + 21], [bx, by + 33], [bx - 12, by + 21]], B.color2 ?? "#ffffff", 0);
         if (B.star) { const pts: [number, number][] = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9, a = -Math.PI / 2 + i * Math.PI / 5; pts.push([bx + r * Math.cos(a), by + 19 + r * Math.sin(a)]); } p.fill(pts, B.color, 0); }
         else if (B.text) { g.fillStyle = B.color; g.font = `900 ${B.text.length > 2 ? 10 : 13}px Montserrat`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(B.text, bx, by + 18); }
-      } else p.fill(superEll(345, tTop + 80, 16, 20, 2, 2.4), S.color2, 4);
-      if (S.number) { g.fillStyle = numCol; g.font = `900 56px Montserrat`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(S.number, 300, tBot - 70); }
+      } } else p.fill(superEll(345, tTop + 80, 16, 20, 2, 2.4), S.color2, 4);
+      if (S.number) { g.fillStyle = numCol; g.font = `900 56px Montserrat`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(S.number, 300, S.bean ? (S.sponsor ? hip - 105 : hip - 130) : tBot - 70); }
     } else {
       p.stroke([[300 - 40, tTop + 4], [300 + 40, tTop + 4]], 12, S.stripes ? "#1c1c28" : S.color2);
       g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
@@ -262,7 +273,7 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (S.outfit === "armor") { for (let i = 0; i < 4; i++) p.stroke([[300 - tw, tTop + 60 + i * 55], [300 + tw, tTop + 60 + i * 55]], 6, darker(cloth, 0.6)); }
   if (S.lanyard) { p.stroke([[300 - 34, tTop], [300, tTop + 150], [300 + 34, tTop]], 5, "#3a6fc4"); p.fill(rrect(282, tTop + 145, 318, tTop + 192, 5), "#f4f4f2", 4); p.fill(rrect(286, tTop + 150, 314, tTop + 162, 2), "#3a6fc4", 0); }
   g.restore();
-  p.path(body); g.lineWidth = 11; g.strokeStyle = INK; g.stroke();
+  p.path(body); g.lineWidth = 8; g.strokeStyle = INK; g.stroke();
   if (gear.has("coat") && !st.back) { const cc = S.capeColor ?? "#f6f4ee";
     for (const sd of [-1, 1]) { p.fill([[300 + sd * (tw - 46), tTop - 4], [300 + sd * (tw + 16), tTop - 4], [300 + sd * (tb + 30), tBot + 60], [300 + sd * (tb - 30), tBot + 60]], cc, 8);
       p.fill(rrect(300 + sd * (tw - 10) - 34, tTop - 26, 300 + sd * (tw - 10) + 34, tTop + 6, 10), "#e8b632", 6); } }
@@ -292,7 +303,8 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   const behindHead = L.hands === "head" || L.hands === "face" || L.hands === "chin" || L.hands === "cheek";
   // arms: ink outline + a skin-coloured core, so they read on ANY background (pure ink sticks vanish against dark
   // night stands / interiors). spec.stickArms = true restores the plain ink sticks.
-  const drawArm = (side: number) => { const ch = arms[side]; if (S.stickArms) p.stroke(ch, 11); else { p.stroke(ch, 17); p.stroke(ch, 7, skin); }
+  const restPose = st.pose === "stand" || st.pose === "hips" || st.pose === "swagger" || st.pose === "lean";
+  const drawArm = (side: number) => { const ch = arms[side]; if (S.bean) { if (restPose && st.item === "none" && !gear.has("staff")) return; p.stroke(ch, 9); p.dot(ch[2][0], ch[2][1], 11); return; } if (S.stickArms) p.stroke(ch, 11); else { p.stroke(ch, 17); p.stroke(ch, 7, skin); }
     if (st.pose === "raise" && side > 0) { const [x, y] = ch[2]; p.ell(x + 4, y - 8, 22, 26, INK, 0); for (const k of [-14, -4, 6, 16]) p.stroke([[x + k * 0.6, y - 20], [x + k, y - 44]], 9); p.stroke([[x - 16, y], [x - 30, y - 18]], 9); }
     else hand(ch[2][0], ch[2][1]); };
   if (!behindHead) { drawArm(-1); drawArm(1); }
@@ -342,7 +354,7 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
     p.stroke([[fx0 - eg - 22, ey - 20], [fx0 + eg + 22, ey - 20]], 6, mixHex(c, "#ffffff", 0.28)); }
   if (S.glasses) { for (const s of [-1, 1]) p.ell(fx0 + s * eg, ey, 34, 30, "rgba(255,255,255,0.15)", 8); p.stroke([[fx0 - eg + 34, ey], [fx0 + eg - 34, ey]], 7); }
   if (S.mustache) { for (const s of [-1, 1]) p.fill([[fx0, my - 22], [fx0 + s * 46, my - 14], [fx0 + s * 58, my + 4], [fx0 + s * 30, my - 8]], S.mustache, 0); }
-  if (S.beard) { const b = superEll(hx + look * 30, hy + G.hv * 0.72, G.hr * 0.74, G.hv * 0.4, 2.4, 2.0); g.save(); p.path(head); g.clip(); g.globalAlpha = 0.82; p.fill(b, S.beard, 0); g.globalAlpha = 1; g.restore(); p.path(head); g.lineWidth = 12; g.strokeStyle = INK; g.stroke(); drawMouth(p, g, st, fx0, my + 6); }
+  if (S.beard) { const b = S.bean ? superEll(hx + look * 30, hy + G.hv * 0.86, G.hr * 0.6, G.hv * 0.3, 2.4, 2.0) : superEll(hx + look * 30, hy + G.hv * 0.72, G.hr * 0.74, G.hv * 0.4, 2.4, 2.0); g.save(); p.path(head); g.clip(); g.globalAlpha = S.bean ? 0.38 : 0.82; p.fill(b, S.beard, 0); g.globalAlpha = 1; g.restore(); p.path(head); g.lineWidth = 12; g.strokeStyle = INK; g.stroke(); drawMouth(p, g, st, fx0, my + 6); }
   if (S.earrings) for (const s of [-1, 1]) p.dot(hx + s * G.hr * 0.96, hy + G.hv * 0.4, 9, "#e8c23a");
   if (gear.has("plate")) { const top = hy - G.hv; p.fill(rrect(hx - G.hr * 1.02, top + G.hv * 0.34, hx + G.hr * 1.02, top + G.hv * 0.58, 12), S.hatColor === "#2b2b33" ? "#2c3d6e" : S.hatColor, 8);
     p.fill(rrect(fx0 - 62, top + G.hv * 0.3, fx0 + 62, top + G.hv * 0.62, 10), "#c9ced8", 7); p.ell(fx0, top + G.hv * 0.46, 16, 16, "#ffffff", 5);
@@ -448,6 +460,31 @@ function drawHair(p: Pen, g: CanvasRenderingContext2D, S: ReturnType<typeof full
     case "cone": { p.fill(capPts(0.4, 8), c); const base = hy - hv * 0.55;
       p.fill([[hx - hr * 0.82, base], [hx - hr * 0.5, top - 120], [hx - hr * 0.12, top - 200], [hx + hr * 0.12, top - 210], [hx + hr * 0.5, top - 130], [hx + hr * 0.82, base]], c);
       for (let i = 1; i <= 3; i++) { const y = base - i * 62, w = hr * (0.8 - i * 0.17); p.stroke(arc(hx, y, w, 18, 10, 170), 6, mixHex(c, "#7a8aa0", 0.45)); } break; }
+    case "leecut": { // glossy bowl cut: full dome down past the ears, dead-straight fringe
+      const pts: P2[] = []; for (let i = 0; i <= 40; i++) { const a = Math.PI + (i / 40) * Math.PI; pts.push([hx + Math.cos(a) * (hr + 10), hy - 10 + Math.sin(a) * (hv + 12)]); }
+      pts.push([hx + hr + 10, hy + hv * 0.15], [hx + hr * 0.72, hy + hv * 0.15], [hx + hr * 0.72, hy - hv * 0.3], [hx - hr * 0.72, hy - hv * 0.3], [hx - hr * 0.72, hy + hv * 0.15], [hx - hr - 10, hy + hv * 0.15]);
+      p.fill(pts, c, 9); p.stroke(arc(hx - hr * 0.2, hy - hv * 0.72, hr * 0.45, hv * 0.2, 200, 300), 9, "rgba(255,255,255,0.55)"); break; }
+    case "zoro": { // short jagged moss cap
+      const pts: P2[] = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.98 + (i / 14) * Math.PI * 1.04, r = i % 2 ? 1.16 : 1.0; pts.push([hx + Math.cos(a) * (hr + 6) * r, hy - hv * 0.08 + Math.sin(a) * (hv + 6) * r]); }
+      for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push([hx + hr - t * hr * 2, hy - hv * 0.42 + (i % 2 ? 26 : 0)]); }
+      p.fill(pts, c, 9); for (let i = -2; i <= 2; i++) p.stroke([[hx + i * 40, hy - hv * 0.95], [hx + i * 46, hy - hv * 0.6]], 5, mixHex(c, "#000000", 0.3)); break; }
+    case "killua": { // big white spikes flaring up and out, spiky fringe over the forehead
+      const pts: P2[] = []; const n = 13;
+      for (let i = 0; i <= n; i++) { const a = Math.PI * 0.88 + (i / n) * Math.PI * 1.24, r = i % 2 ? 1.5 : 1.08; pts.push([hx + Math.cos(a) * hr * r, hy - hv * 0.12 + Math.sin(a) * hv * r]); }
+      for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([hx + hr * 1.02 - t * hr * 2.04, hy - hv * 0.52 + (i % 2 ? 40 : 0)]); }
+      p.fill(pts, c, 9); for (let i = -3; i <= 3; i++) p.stroke([[hx + i * 30, hy - hv * 0.35], [hx + i * 40, hy - hv * 0.9]], 4, mixHex(c, "#7a8aa0", 0.5)); break; }
+    case "minato": { // spiky crown of long blond spikes, two bangs framing the face
+      const pts: P2[] = []; const n = 15;
+      for (let i = 0; i <= n; i++) { const a = Math.PI * 0.9 + (i / n) * Math.PI * 1.2, r = i % 2 ? 1.55 : 1.05; pts.push([hx + Math.cos(a) * hr * r, hy - hv * 0.2 + Math.sin(a) * hv * r]); }
+      pts.push([hx + hr * 1.05, hy + hv * 0.45], [hx + hr * 0.78, hy - hv * 0.3], [hx - hr * 0.78, hy - hv * 0.3], [hx - hr * 1.05, hy + hv * 0.45]);
+      p.fill(pts, c, 9); break; }
+    case "kizaru": { // dark wavy slick-back
+      p.fill(capPts(0.42, 6), c, 9); for (let i = 0; i < 5; i++) p.stroke(arc(hx - hr * 0.6 + i * hr * 0.3, hy - hv * 0.72, 22, 12, 180, 360), 5, mixHex(c, "#ffffff", 0.3)); break; }
+    case "whis": { // dark short hair + a tall white flame-swirl crest
+      p.fill(capPts(0.4, 12), S.hatColor && S.hatColor !== "#ffffff" ? S.hatColor : "#2a1d16", 9);
+      const b = hy - hv * 0.7;
+      p.fill([[hx - hr * 0.45, b + 10], [hx - hr * 0.55, top - 90], [hx - hr * 0.2, top - 190], [hx + hr * 0.25, top - 250], [hx + hr * 0.1, top - 170], [hx + hr * 0.45, top - 80], [hx + hr * 0.45, b + 10]], c, 9);
+      for (let i = 0; i < 3; i++) p.stroke(arc(hx, b - 40 - i * 55, hr * (0.42 - i * 0.1), 16, 200, 340), 5, mixHex(c, "#7a8aa0", 0.45)); break; }
     case "slick": { p.fill(capPts(0.32, 4), c); for (let i = 0; i < 4; i++) p.stroke([[hx - hr * 0.7 + i * hr * 0.4, hy - hv * 0.55], [hx - hr * 0.3 + i * hr * 0.4, hy - hv * 0.95]], 5, mixHex(c, "#ffffff", 0.35)); break; }
   }
 }
@@ -525,3 +562,20 @@ function drawFx(p: Pen, g: CanvasRenderingContext2D, st: CharState, hx: number, 
   }
 }
 const star = (g: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, rr = i % 2 ? r * 0.35 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); };
+
+/** simplified club crests drawn in ink (fan-art shorthand, not the official artwork) */
+function drawCrest(p: Pen, g: CanvasRenderingContext2D, kind: "ars" | "rma", x: number, y: number, k: number) {
+  g.save(); g.translate(x, y); g.scale(k, k);
+  if (kind === "ars") {
+    const sh: P2[] = [[-24, -26], [24, -26], [24, 4], [0, 30], [-24, 4]];
+    p.fill(sh, "#d6303a", 4); p.stroke([[-24, -26], [24, -26], [24, 4], [0, 30], [-24, 4]], 3, "#e8b632", true);
+    p.fill([[-17, -22], [17, -22], [17, -14], [-17, -14]], "#e8b632", 0); g.fillStyle = "#d6303a"; g.font = "900 7px Montserrat"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ARSENAL", 0, -18);
+    p.fill([[-15, 2], [10, -6], [12, -1], [-13, 7]], "#ffffff", 2); p.ell(-12, 9, 5, 5, "#ffffff", 2); p.ell(-2, 9, 5, 5, "#ffffff", 2);
+  } else {
+    p.ell(0, 6, 22, 22, "#ffffff", 4); g.beginPath(); g.arc(0, 6, 18, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = "#e8b632"; g.stroke();
+    g.save(); g.beginPath(); g.arc(0, 6, 17, 0, Math.PI * 2); g.clip(); g.translate(0, 6); g.rotate(-0.6); g.fillStyle = "#2a3a9e"; g.fillRect(-30, -4, 60, 8); g.restore();
+    g.fillStyle = "#e8b632"; g.font = "900 11px Montserrat"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("MCF", 0, 7);
+    p.fill([[-18, -16], [-14, -30], [-7, -20], [0, -34], [7, -20], [14, -30], [18, -16]], "#e8b632", 3); p.dot(0, -24, 3, "#d6303a");
+  }
+  g.restore();
+}

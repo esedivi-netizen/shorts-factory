@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = "/home/user/work/laser"
-CUTS, PLATES = os.path.join(WORK, "cuts"), os.path.join(WORK, "plates")
+CUTS, PLATES = os.path.join(WORK, "draw", "cuts"), os.path.join(WORK, "plates_ucl")
 FONT = os.path.join(HERE, "../../engine/public/fonts/Montserrat-VF.ttf")
 W = json.load(open(os.path.join(HERE, "build/words.json")))
 FPS, WD, HT = 30, 1080, 1920
@@ -56,7 +56,7 @@ def sprite(key, h, flip=False):
     return s.transpose(Image.FLIP_LEFT_RIGHT) if flip else s
 def put(c, key, x, y, h, flip=False, rot=0.0, alpha=1.0, tint=None, anchor="feet"):
     """paste sprite `key` with its feet (or centre) at (x, y), height h px"""
-    s = sprite(key, max(8, int(round(h / 4)) * 4), flip)
+    s = sprite(key, max(8, int(round(h / 4)) * 4), False)  # drawn players carry text: never mirror
     if rot: s = s.rotate(rot, resample=Image.BICUBIC, expand=True)
     if tint: s = Image.composite(Image.new("RGBA", s.size, tint), s, Image.new("L", s.size, 90)).convert("RGBA") if False else ImageChops.multiply(s, Image.new("RGBA", s.size, tint))
     if alpha < 1: s = s.copy(); s.putalpha(s.getchannel("A").point(lambda v: int(v * alpha)))
@@ -260,7 +260,7 @@ def s2(f, a, b):
 @shot(9)
 def s3(f, a, b):
     c = C(bg("start_low", f, a, b, 1.0, 1.1))
-    put(c, "rice_1", 330, 1900, 3000); put(c, "mbappe_1", 770, 1900, 3000, flip=True)
+    put(c, "rice_1", 330, 1900, 1500); put(c, "mbappe_1", 770, 1900, 1500, flip=True)
     return c
 # 4 "and it fires at the speed of light." - side-on, the beam rips across
 @shot(13)

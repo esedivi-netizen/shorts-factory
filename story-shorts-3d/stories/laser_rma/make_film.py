@@ -19,33 +19,33 @@ LA, LR = -0.61, 0.61
 LENS = [0.3, 2.25, -45.2]
 
 # ------------------------------------------------------------------ kits (club COLOURS, ORIGINAL badges, no sponsors)
-ARS = {"outfit": "jersey", "color": "#d6303a", "color2": "#ffffff", "shorts": "#ffffff", "socks": "#ffffff", "boots": "#f4f4f4",
-       "badge": {"color": "#d6303a", "color2": "#ffffff", "text": "LDN"}}
-RMA = {"outfit": "jersey", "color": "#f6f4ee", "color2": "#d9b24a", "shorts": "#f6f4ee", "socks": "#f6f4ee", "boots": "#1d1d24",
-       "badge": {"color": "#d9b24a", "color2": "#1d2a6e", "text": "MAD"}}
-ARS_GK = {**ARS, "color": "#1f9e74", "color2": "#14141c", "shorts": "#14141c", "socks": "#1f9e74", "badge": {"color": "#14141c", "color2": "#1f9e74", "text": "LDN"}}
-RMA_GK = {**RMA, "color": "#e3dd3a", "color2": "#1d2a6e", "shorts": "#1d2a6e", "socks": "#e3dd3a", "badge": {"color": "#1d2a6e", "color2": "#e3dd3a", "text": "MAD"}}
+ARS = {"outfit": "jersey", "color": "#db0007", "color2": "#ffffff", "sleeves": "#ffffff", "trim": "#9c824a", "sponsor": "Emirates|FLY BETTER", "shorts": "#ffffff", "socks": "#ffffff", "boots": "#f4f4f4",
+       "badge": {"color": "#d6303a", "crest": "ars"}}
+RMA = {"outfit": "jersey", "color": "#f6f4ee", "color2": "#1d2a6e", "trim": "#d9b24a", "sponsor": "Emirates|FLY BETTER", "shorts": "#f6f4ee", "socks": "#f6f4ee", "boots": "#1d1d24",
+       "badge": {"color": "#d9b24a", "crest": "rma"}}
+ARS_GK = {**ARS, "sleeves": "#14141c", "color": "#1f9e74", "color2": "#14141c", "shorts": "#14141c", "socks": "#1f9e74", "badge": {"color": "#14141c", "crest": "ars"}}
+RMA_GK = {**RMA, "sleeves": None, "color": "#e3dd3a", "color2": "#1d2a6e", "shorts": "#1d2a6e", "socks": "#e3dd3a", "badge": {"color": "#1d2a6e", "crest": "rma"}}
 def P(kit, skin, hair, hc, num, name, **k):
-    return {**kit, "skin": skin, "hair": hair, "hairColor": hc, "number": num, "backName": name, "brows": True, **k}
+    return {**kit, "skin": "#f6f3ee", "hair": hair, "hairColor": hc, "number": num, "backName": name, "brows": False, "bean": True, **k}
 GREEN, WHITE = "#3fbf5a", "#eef2f8"
 cast = {
   # R1 weights
-  "rice_w":   P(ARS, "#f2d2b6", "short", "#7a5a3a", "41", "RICE", gear=["weights"], height=1.85),
-  "rice":     P(ARS, "#f2d2b6", "short", "#7a5a3a", "41", "RICE", height=1.85),
-  "mbappe_w": P(RMA, "#7a4e33", "buzz", "#141010", "10", "MBAPPÉ", gear=["weights", "sash"], height=1.78),
-  "mbappe":   P(RMA, "#7a4e33", "buzz", "#141010", "10", "MBAPPÉ", gear=["sash"], height=1.78),
+  "rice_w":   P(ARS, "#f2d2b6", "leecut", "#17171c", "41", "RICE", gear=["weights"], height=1.85),
+  "rice":     P(ARS, "#f2d2b6", "leecut", "#17171c", "41", "RICE", height=1.85),
+  "mbappe_w": P(RMA, "#7a4e33", "leecut", "#17171c", "10", "MBAPPÉ", gear=["weights", "sash"], height=1.78),
+  "mbappe":   P(RMA, "#7a4e33", "leecut", "#17171c", "10", "MBAPPÉ", gear=["sash"], height=1.78),
   # R2 the lost swordsmen (green hair, scar, three swords)
-  "gabriel":  P(ARS, "#c99673", "short", GREEN, "6", "GABRIEL", gear=["swords", "scar"], beard="#2a1d16", height=1.90),
-  "diomande": P(RMA, "#5c3a28", "short", GREEN, "25", "DIOMANDE", gear=["swords", "scar"], earrings=True, height=1.80),
+  "gabriel":  P(ARS, "#c99673", "zoro", GREEN, "6", "GABRIEL", gear=["swords", "scar"], beard="#2a1d16", height=1.90),
+  "diomande": P(RMA, "#5c3a28", "zoro", GREEN, "25", "DIOMANDE", gear=["swords", "scar"], earrings=True, height=1.80),
   # R3 kunai teleporters (headband plate, white cape with a flame hem)
-  "bellingham": P(RMA, "#8a5a3c", "curly", "#141010", "5", "BELLINGHAM", hat="headband", hatColor="#1d2a6e", gear=["plate", "cape"], capeHem="#d6303a", height=1.86),
-  "odegaard": P(ARS, "#f4d7bd", "spiky", "#f2c94c", "8", "ØDEGAARD", hat="headband", hatColor="#1d2a6e", gear=["plate", "cape"], capeHem="#d6303a", height=1.78),
+  "bellingham": P(RMA, "#8a5a3c", "minato", "#f2c94c", "5", "BELLINGHAM", hat="headband", hatColor="#1d2a6e", gear=["plate", "cape"], capeHem="#d6303a", height=1.86),
+  "odegaard": P(ARS, "#f4d7bd", "minato", "#f2c94c", "8", "ØDEGAARD", hat="headband", hatColor="#1d2a6e", gear=["plate", "cape"], capeHem="#d6303a", height=1.78),
   # R4 light admirals (white coat, gold epaulettes, orange shades, golden aura)
-  "timber":   P(ARS, "#7a4e33", "short", "#141010", "12", "TIMBER", gear=["coat", "shades"], height=1.79),
-  "valverde": P(RMA, "#f0c4a0", "short", "#3a2a1a", "8", "VALVERDE", gear=["coat", "shades"], beard="#3a2a1a", auraColor="#ffd76a", height=1.82),
+  "timber":   P(ARS, "#7a4e33", "kizaru", "#2a2220", "12", "TIMBER", gear=["coat", "shades"], height=1.79),
+  "valverde": P(RMA, "#f0c4a0", "kizaru", "#2a2220", "8", "VALVERDE", gear=["coat", "shades"], beard="#3a2a1a", auraColor="#ffd76a", height=1.82),
   # R5 lightning (white hair, sparks)
-  "camavinga": P(RMA, "#6b4430", "dreads", WHITE, "6", "CAMAVINGA", eyeColor="#4aa8e8", height=1.82),
-  "gyokeres": P(ARS, "#f2d2b6", "spiky", WHITE, "14", "GYÖKERES", beard="#8a6a4a", eyeColor="#4aa8e8", height=1.87),
+  "camavinga": P(RMA, "#6b4430", "killua", WHITE, "6", "CAMAVINGA", eyeColor="#4aa8e8", height=1.82),
+  "gyokeres": P(ARS, "#f2d2b6", "killua", WHITE, "14", "GYÖKERES", beard="#8a6a4a", eyeColor="#4aa8e8", height=1.87),
   # R6 time-rewinders (tall white cone hair, neck ring, staff)
   "raya":     P(ARS_GK, "#e0b08a", "cone", "#f4f4f8", "22", "RAYA", gear=["ring", "staff"], eyeColor="#8a6ad8", beard="#3a2a1a", height=1.86),
   "courtois": P(RMA_GK, "#f4d7bd", "cone", "#f4f4f8", "1", "COURTOIS", gear=["ring", "staff"], eyeColor="#8a6ad8", beard="#9a8a72", build="tall", height=2.0),
@@ -53,9 +53,9 @@ cast = {
 for k in range(1, 9): cast[f"vg{k}"] = cast["valverde"]
 
 # ------------------------------------------------------------------ set + helpers
-BOARDS = ["@FOOTBALLESE", "LUZ VOLT", "NORTE AIR", "@FOOTBALLESE", "PRAIA COLA", "RIO BANCO", "SAMBA TEL"]
-BANNERS = [["@FOOTBALLESE", "#111118", "#ffd23a"], ["LX-0", "#d6303a", "#ffffff"], ["WHO OUTRUNS LIGHT?", "#ffffff", "#1d14a6"]]
-TRACK = {"name": "laser_track", "opts": {"look": "sunset_warm", "home": "ARS", "away": "RMA", "title": "@FOOTBALLESE", "sub": "LASER RACE", "clock": "00:00",
+BOARDS = ["@FOOTBALLESE|#0b1a4a|#ffffff", "LASER RACE|#0d2370|#7fd3ff", "LX-0|#091238|#ff4a5a", "@FOOTBALLESE|#0b1a4a|#ffffff", "NORTE AIR|#0d2370|#ffffff", "LUZ VOLT|#091238|#7fd3ff", "ARS v RMA|#0b1a4a|#ffffff"]
+BANNERS = [["@FOOTBALLESE", "#0b1a4a", "#ffffff"], ["LX-0", "#0d2370", "#7fd3ff"], ["WHO OUTRUNS LIGHT?", "#091238", "#ffffff"]]
+TRACK = {"name": "laser_track", "opts": {"look": "ucl_night", "home": "ARS", "away": "RMA", "title": "@FOOTBALLESE", "sub": "LASER RACE", "clock": "00:00",
          "boards": BOARDS, "banners": BANNERS, "fansA": ["#d6303a", "#ffffff"], "fansB": ["#f6f4ee", "#d9b24a"],
          "scores": [[0, 0, 0], [fr(36), 0, 1], [fr(68), 0, 2], [fr(95), 1, 2], [fr(118), 1, 3], [fr(150), 2, 3], [fr(174), 2, 4]],
          "cheer": [[fr(5), fr(9)], [fr(36), fr(38)], [fr(68), fr(70)], [fr(95), fr(97)], [fr(118), fr(120)], [fr(150), fr(152)], [fr(172), LAST]]}}
