@@ -138,7 +138,7 @@ def main():
     for a, b in m.get("cutAt", []):
         ia, ib = int(a * SR), int(b * SR); gain[ia:ib] = 0
         k = int(0.3 * SR); gain[ib:ib + k] *= np.linspace(0, 1, len(gain[ib:ib + k]))
-    bed = bed * gain * 0.3
+    bed = bed * gain * 0.3 * m.get("level", 1.0)   # level 0 = no music bed (Zack D style)
     fx = np.zeros(n + SR * 2)
     for c in cues["sfx"]:
         s = SOUNDS[c["s"]](c.get("d", 1.0)); a = int(c["t"] * SR)

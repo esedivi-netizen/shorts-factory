@@ -1,0 +1,141 @@
+// Zack D-style helpers: a Mixamo FBX character (skin + rig) driven by Mixamo clips from another file,
+// eye/head anchors for close-ups, a shot-list camera that follows those anchors, and phrase captions.
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { A } from './assets.js';
+import { clamp, lerp, smoother } from './lib.js';
+
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const onlyRot = c => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.endsWith('.quaternion')));
+const ROUGH = { Body: 0.55, Eyes: 0.15, Hair: 0.75, Eyelashes: 0.8, Tops: 0.9, Bottoms: 0.9, Shoes: 0.6 };
+
+// Retarget a clip between two Mixamo skeletons whose bones have different rest frames (FBX vs glTF exports).
+// Both rest poses are the Mixamo T-pose, so the per-bone frame offset is C = inv(Wsrc_rest) * Wdst_rest (world rest
+// rotations), and a source local rotation q maps to inv(C_parent) * q * C.
+function retarget(clip, srcRoot, dstRoot) {
+  srcRoot.updateMatrixWorld(true); dstRoot.updateMatrixWorld(true);
+  const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+  const C = (n, parent) => {
+    const a = srcRoot.getObjectByName(n), b = dstRoot.getObjectByName(n); if (!a || !b) return null;
+    const A_ = parent ? a.parent : a, B_ = parent ? b.parent : b;
+    return wq(A_).invert().multiply(wq(B_));
+  };
+  const tracks = [];
+  for (const tr of clip.tracks) {
+    const n = tr.name.split('.')[0], c = C(n, false), cp = C(n, true); if (!c || !cp) continue;
+    const cpi = cp.clone().invert(), v = tr.values.slice(), q = new THREE.Quaternion();
+    for (let i = 0; i < v.length; i += 4) { q.fromArray(v, i); q.premultiply(cpi).multiply(c); q.toArray(v, i); }
+    tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, tr.times, v));
+  }
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+// Load a Mixamo "FBX with skin" character, PBR materials, scaled to `height` metres, feet at y = 0, facing +z.
+export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot' } = {}) {
+  const fbx = await new FBXLoader().loadAsync(url);
+  const texs = [];
+  fbx.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    const conv = m => {
+      const n = new THREE.MeshStandardMaterial({ name: m.name, map: m.map || null, normalMap: m.normalMap || null,
+        roughness: ROUGH[o.name] ?? 0.7, metalness: 0, color: '#ffffff' });
+      if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8; texs.push(m.map); }
+      if (o.name === 'Hair' || o.name === 'Eyelashes') { n.alphaTest = 0.45; n.side = THREE.DoubleSide; n.transparent = false; }
+      if (o.name === 'Body') { n.color.set('#fff2ea'); }
+      return n;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
+  // embedded textures decode asynchronously: wait for them so the first frame is never black
+  const t0 = performance.now();
+  while (texs.some(t => !t.image || !(t.image.width > 0)) && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 100));
+  texs.forEach(t => t.needsUpdate = true);
+
+  fbx.traverse(o => { if (o.isMesh && o.name === 'Eyelashes') o.visible = false; });   // opaque card in this export: reads as black bars
+  const root = new THREE.Group(); root.add(fbx);
+  fbx.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(fbx, true), s = height / (box.max.y - box.min.y);
+  fbx.scale.multiplyScalar(s); fbx.position.y = -box.min.y * s;
+
+  const mixer = new THREE.AnimationMixer(fbx), acts = {};
+  const src = A.people[clipsFrom];
+  for (const c of src ? src.animations : []) { const a = mixer.clipAction(retarget(onlyRot(c), src.scene, fbx)); a.play(); a.setEffectiveWeight(0); acts[c.name] = a; }
+  const bone = n => fbx.getObjectByName('mixamorig' + n);
+  const B = { head: bone('Head'), top: bone('HeadTop_End'), eyeL: bone('LeftEye'), eyeR: bone('RightEye'), neck: bone('Neck'),
+    handR: bone('RightHand'), handL: bone('LeftHand'), spine: bone('Spine2') };
+  const P = {};   // world anchors, refreshed by pose()
+  root.updateMatrixWorld(true);
+  const headRest = B.head.getWorldQuaternion(new THREE.Quaternion()).invert();   // bind pose: head upright, facing +z
+  const wp = o => o.getWorldPosition(new THREE.Vector3());
+  return {
+    root, fbx, mixer, acts, B, P,
+    // weights(t) -> {clipName: weight}; extra(t, B) may add procedural bone rotations after the clips
+    pose(t, weights, extra) {
+      const w = weights(t); let tot = 0;
+      for (const [n, a] of Object.entries(acts)) { const k = w[n] || 0; a.setEffectiveWeight(k); const d = a.getClip().duration; a.time = d < 0.25 ? 0 : (t * (w._speed?.[n] ?? 1)) % d; tot += k; }   // single-pose clips hold their first frame
+      mixer.update(0);
+      if (extra) extra(t, B);
+      root.updateMatrixWorld(true);
+      P.eyeL = wp(B.eyeL); P.eyeR = wp(B.eyeR); P.eye = P.eyeL.clone().add(P.eyeR).multiplyScalar(0.5);
+      P.head = wp(B.head); P.top = wp(B.top); P.root = root.position.clone();
+      P.headQ = B.head.getWorldQuaternion(new THREE.Quaternion()).multiply(headRest);   // rigid head rotation since the bind pose
+      P.left = V3(1, 0, 0).applyQuaternion(P.headQ); P.up = V3(0, 1, 0).applyQuaternion(P.headQ); P.fwd = V3(0, 0, 1).applyQuaternion(P.headQ);
+      return P;
+    },
+  };
+}
+
+// Shot-list camera. shots: [{t, a: anchor name, p0, p1, l = [0,0,0], fov = 35, roll = 0, ease}] in seconds.
+// Offsets for 'eye*' anchors are in the head frame (x = his left, y = up, z = his facing); other anchors use world axes, so a close-up
+// stays locked on the eye even when the idle animation sways the head. Every shot drifts p0 -> p1 (never static).
+export function shotCam(shots, anchors, end) {
+  const S = shots.slice().sort((a, b) => a.t - b.t);
+  const at = t => {
+    let i = 0; while (i + 1 < S.length && S[i + 1].t <= t) i++;
+    const s = S[i], t1 = S[i + 1] ? S[i + 1].t : end, k = (s.ease || smoother)(clamp((t - s.t) / Math.max(0.1, t1 - s.t)));
+    const P = anchors(t), base = s.a === 'world' ? new THREE.Vector3() : P[s.a].clone();
+    const fr = s.a.startsWith('eye') ? [P.left, P.up, P.fwd] : null;   // eye close-ups ride the head; head/body shots use the body (world) frame
+    const off = v => fr ? fr[0].clone().multiplyScalar(v[0]).add(fr[1].clone().multiplyScalar(v[1])).add(fr[2].clone().multiplyScalar(v[2])) : new THREE.Vector3(...v);
+    const p0 = s.p0, p1 = s.p1 || s.p0, l0 = s.l || [0, 0, 0], l1 = s.l1 || l0;
+    const pos = base.clone().add(off([lerp(p0[0], p1[0], k), lerp(p0[1], p1[1], k), lerp(p0[2], p1[2], k)]));
+    const look = base.clone().add(off([lerp(l0[0], l1[0], k), lerp(l0[1], l1[1], k), lerp(l0[2], l1[2], k)]));
+    let fov = lerp(s.fov ?? 35, s.fov1 ?? s.fov ?? 35, k);
+    if (s.shake) { const a = t - s.t, e = s.shake * Math.exp(-a * 1.5); pos.x += Math.sin(t * 61) * e; pos.y += Math.sin(t * 47 + 1) * e; }
+    return { pos, look, fov, roll: s.roll || 0 };
+  };
+  return {
+    at, cuts: S.map(s => s.t),
+    apply(cam, t) {
+      const p = at(t); cam.position.copy(p.pos); cam.up.set(Math.sin(p.roll * Math.PI / 180), Math.cos(p.roll * Math.PI / 180), 0);
+      cam.lookAt(p.look); if (cam.fov !== p.fov) { cam.fov = p.fov; cam.updateProjectionMatrix(); }
+    },
+  };
+}
+
+// Phrase chunks from words.json: starts = indices of the first word of each chunk. A chunk shows until the next
+// chunk starts, or 0.3 s after its last word when a pause follows.
+export function chunks(words, starts) {
+  const out = [];
+  for (let c = 0; c < starts.length; c++) {
+    const a = starts[c], b = (starts[c + 1] ?? words.length) - 1;
+    const text = words.slice(a, b + 1).map(w => w.w).join(' ').replace(/[.,;:]+$/, '');
+    const next = words[b + 1];
+    out.push({ t0: words[a].s, t1: next ? Math.min(next.s, words[b].e + 0.3) : words[b].e + 0.3, text });
+  }
+  for (let c = 0; c + 1 < out.length; c++) if (out[c + 1].t0 - out[c].t1 < 0.15) out[c].t1 = out[c + 1].t0;   // no flicker gaps
+  return out;
+}
+
+// soft round glow texture (additive sprites)
+let _glow = null;
+export function glowTex() {
+  if (_glow) return _glow;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); _glow = new THREE.CanvasTexture(c); return _glow;
+}
+export function glow(color, size, parent) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.scale.setScalar(size); parent.add(s); return s;
+}

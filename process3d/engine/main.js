@@ -11,6 +11,8 @@ for (const c of [glc, uic]) { c.style.width = W + 'px'; c.style.height = H + 'px
 
 const font = new FontFace('Montserrat', 'url(/engine/fonts/Montserrat-VF.ttf)', { weight: '100 900' });
 await font.load(); document.fonts.add(font);
+const font2 = new FontFace('Nunito', 'url(/engine/fonts/Nunito-900.woff2)', { weight: '900' });
+await font2.load(); document.fonts.add(font2);
 const words = (await (await fetch(`/episodes/${EP}/words.json`)).json());
 
 const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, preserveDrawingBuffer: true });
@@ -23,7 +25,7 @@ const camera = new THREE.PerspectiveCamera(40, W / H, 0.02, 700);
 const mod = await import(`/episodes/${EP}/episode.js`);
 const LITE = q.has('lite');   // ?lite: no post, no assets (fast previews)
 if (!LITE) await loadAssets(renderer);
-const film = mod.build({ scene, camera, renderer, words: words.words, W, H, A });
+const film = await mod.build({ scene, camera, renderer, words: words.words, W, H, A });
 const yard = scene.userData.yard;
 if (A.hdriTex && yard) {   // photographed sky: background + image-based light, rotated so its sun sits where our key light is
   const pm = new THREE.PMREMGenerator(renderer);
@@ -34,9 +36,11 @@ if (A.hdriTex && yard) {   // photographed sky: background + image-based light, 
   const el = Math.max(0.45, Math.asin(A.sunDir.y)), az = Math.atan2(want.z, want.x);
   yard.sunDir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
   scene.environmentIntensity = 0.9; scene.backgroundIntensity = 1.0;
-  yard.sky.visible = false; yard.clouds.forEach(c => c.visible = false);
+  if (film.cleanSky) { scene.background = null; yard.clouds.forEach(c => c.visible = false); }   // Zack D-style clean cyan sky
+  else { yard.sky.visible = false; yard.clouds.forEach(c => c.visible = false); }
 } else if (!scene.environment) makeEnv(renderer, scene);
 const post = LITE ? null : new Post(renderer, scene, camera, W, H);
+if (post && film.grade) Object.entries(film.grade).forEach(([k, v]) => { post.grade.uniforms[k].value = v; });
 const ui = new Overlay(uic, W, H, { handle: film.handle });
 
 // magnifier: zoom camera -> render target -> circle in a screen-space HUD pass
@@ -76,7 +80,8 @@ function pose(t) {
 function renderAt(t) {
   if (post) {
     const p = film.cam.at(t), dist = p.pos.distanceTo(p.look);
-    post.focus(dist, clamp(0.005 / dist, 0.0004, 0.003));
+    if (film.maxblur && post.dof) post.dof.uniforms.maxblur.value = film.maxblur(t);
+    post.focus(film.focus ? film.focus(t, dist) : dist, clamp(0.005 / dist, 0.0004, 0.003) * (film.aperture ? film.aperture(t) : 1));
     const px = motionPx(t) + (film.blur || []).some(([a, b]) => t >= a && t < b) * 12;
     const n = px > 22 ? 5 : px > 7 ? 3 : 1, shutter = 0.5 / 30;
     post.draw(n, i => pose(n === 1 ? t : t + ((i + 0.5) / n - 0.5) * shutter), Math.round(t * 30));
@@ -100,8 +105,11 @@ function renderAt(t) {
   }
   for (const l of film.labels || []) if (t >= l.t0 && t < l.t1) ui.label(l.text, t - l.t0, l.t1 - t, l);
   for (const s of film.stamps || []) if (t >= s.t0 && t < s.t1) ui.stamp(s.text, t - s.t0, s);
-  const w = wordAt(t); if (w && !(film.noCaption || []).some(([a, b]) => t >= a && t < b)) ui.caption(w.w, w.age, film.captionY);
-  ui.watermark();
+  if (film.chunks) {   // phrase captions (1-3 words), Zack D style: shown from the chunk's first word until the next chunk
+    const ch = film.chunks.find(c => t >= c.t0 && t < c.t1); if (ch) ui.captionZ(ch.text, film.captionY ?? 0.78);
+  } else { const w = wordAt(t); if (w && !(film.noCaption || []).some(([a, b]) => t >= a && t < b)) ui.caption(w.w, w.age, film.captionY); }
+  if (film.draw2d) film.draw2d(ui, t);
+  if (!film.noWatermark) ui.watermark();
 }
 
 window.FILM = { duration: film.duration, fps: 30, W, H, sfx: film.sfx || [], music: film.music || {} };

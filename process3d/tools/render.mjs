@@ -31,7 +31,7 @@ async function openPage() {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('PAGE ERROR', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
-  await page.goto(`http://localhost:${PORT}/engine/index.html?ep=${ep}&w=${W}&h=${H}&t=0`);
+  await page.goto(`http://localhost:${PORT}/engine/index.html?ep=${ep}&w=${W}&h=${H}&t=0${process.env.EXTRA || ''}`);
   await page.waitForFunction('window.READY === true', null, { timeout: 180000 });
   return { browser, page };
 }
