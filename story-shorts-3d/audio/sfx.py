@@ -326,6 +326,49 @@ def bounce(seed=41, hard=0.6):
     return ball_kick(seed, hard * 0.15)
 
 
-LIB = {"squeak": squeak, "bounce": bounce, "ball_kick": ball_kick, "net_swish": net_swish, "whistle": whistle, "roar": roar, "stadium": stadium, "whoosh": whoosh, "whip": whip, "impact": impact, "boom": boom, "slap": slap, "pop": pop, "tick": tick, "ding": ding,
+def zap(dur=0.32, seed=40, f0=3200, f1=380):
+    """laser shot: a fast descending chirp with buzzy harmonics, a click attack and a short sizzle tail"""
+    r = rng(seed); t = tt(dur); u = t / dur
+    f = f1 + (f0 - f1) * np.exp(-u * 5.0)
+    ph = phase(f)
+    tone = np.sin(ph) * 0.6 + np.sign(np.sin(ph * 0.5)) * 0.18 + np.sin(ph * 2.01) * 0.2
+    sizzle = hp(colored(len(t), r, 0.2), 3000) * 0.25 * np.exp(-u * 3)
+    y = (tone + sizzle) * np.exp(-u * 4.2)
+    return widen(fades(y, 0.002, 0.03), r, 7, 0.4)
+
+def rewind(dur=1.2, seed=41):
+    """tape rewind: warbling high squeal + chattering descending blips"""
+    r = rng(seed); t = tt(dur); u = t / dur
+    f = 900 + 1400 * u + 120 * np.sin(TAU * 7 * t)
+    y = np.sin(phase(f)) * 0.35 + np.sin(phase(f * 1.5)) * 0.15
+    chat = np.zeros_like(t)
+    for k in range(int(dur * 22)):
+        a = int((k / 22) * SR)
+        n = min(len(t) - a, int(0.03 * SR))
+        if n > 0: chat[a:a + n] += np.sin(TAU * (2400 - 60 * k) * np.arange(n) / SR) * np.exp(-np.arange(n) / (0.008 * SR)) * 0.5
+    y = (y + chat + hp(colored(len(t), r, 0.4), 2000) * 0.08) * np.minimum(1, u * 8) * np.minimum(1, (1 - u) * 10)
+    return widen(fades(y, 0.01, 0.02), r, 9, 0.5)
+
+def teleport(dur=0.6, seed=42):
+    """shimmering upward sweep + a bright ping (appearance in a flash)"""
+    r = rng(seed); t = tt(dur); u = t / dur
+    y = np.zeros_like(t)
+    for k, m in enumerate([1, 1.5, 2, 3]):
+        y += np.sin(phase((500 + 2500 * u ** 1.5) * m * (1 + 0.004 * k))) * 0.25 / (k + 1)
+    ping = np.sin(TAU * 2600 * t) * np.exp(-np.maximum(0, t - dur * 0.6) / 0.08) * (t > dur * 0.6) * 0.5
+    y = y * np.sin(np.pi * np.minimum(1, u / 0.7)) + ping
+    return widen(fades(y, 0.01, 0.05), r, 11, 0.7)
+
+def zapline(dur=0.9, seed=43):
+    """electric crackle (lightning aura)"""
+    r = rng(seed); t = tt(dur); n = len(t)
+    y = np.zeros(n)
+    for k in range(int(dur * 30)):
+        a = int(r.uniform(0, n - 400)); m = int(r.uniform(80, 400))
+        y[a:a + m] += hp(colored(m, r, 0.0), 1500) * r.uniform(0.3, 1.0)
+    y += np.sin(phase(np.full(n, 120.0))) * 0.15
+    return widen(fades(y * 0.7, 0.005, 0.05), r, 5, 0.6)
+
+LIB = {"zap": zap, "rewind": rewind, "teleport": teleport, "zapline": zapline, "squeak": squeak, "bounce": bounce, "ball_kick": ball_kick, "net_swish": net_swish, "whistle": whistle, "roar": roar, "stadium": stadium, "whoosh": whoosh, "whip": whip, "impact": impact, "boom": boom, "slap": slap, "pop": pop, "tick": tick, "ding": ding,
        "riser": riser, "heartbeat": heartbeat, "crowd": crowd, "gasp": gasp, "murmur_rise": murmur_rise, "step": step,
        "footsteps": footsteps, "siren": siren, "cuffs": cuffs, "door_slam": door_slam, "birds": birds, "market": market}

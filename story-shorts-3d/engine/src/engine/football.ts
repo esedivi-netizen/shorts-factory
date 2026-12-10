@@ -201,3 +201,61 @@ export const penalty = (o: O): SetBuild => {
     },
   };
 };
+
+// ------------------------------------------------------------------ laser race: a stadium athletics straight at golden
+// hour. Lanes run along z: START line at z = 0, runners face -z (face 180), FINISH at z = -40, the LX-0 laser machine at
+// z = -46 aiming back down the lanes. Lane centres x = -4.27 + 1.22 * (n - 1), n = 1..8. Infield grass to +x, a stand
+// to -x, a stand behind the finish (with the scoreboard) and one behind the start. opts as penalty (boards, banners,
+// scores, home/away/title/clock, cheer, fansA/B) + noMachine.
+export const laserTrack = (o: O): SetBuild => {
+  const root = new THREE.Group();
+  const teams: string[][] = [o.fansA ?? ["#d6303a", "#ffffff"], o.fansB ?? ["#f6f4ee", "#d9b24a"], ["#f4f4f4", "#2a2a33"]];
+  const cheer: [number, number][] = o.cheer ?? [];
+  const Z0 = 18, Z1 = -70, LEN = Z0 - Z1, X0 = -5.6, X1 = 5.6;
+  // track surface + markings painted on one canvas (80 px per metre across, 40 px per metre along)
+  const [c, g] = canvas(896, 3520), ppx = 896 / (X1 - X0), ppz = 3520 / LEN;
+  g.fillStyle = "#b9543c"; g.fillRect(0, 0, 896, 3520);
+  const r = rng(7); for (let i = 0; i < 26000; i++) { g.fillStyle = r() < 0.5 ? "rgba(90,30,20,0.18)" : "rgba(255,200,170,0.12)"; g.fillRect(r() * 896, r() * 3520, 2, 2); }
+  const X = (x: number) => (x - X0) * ppx, Zp = (z: number) => (Z0 - z) * ppz;
+  g.fillStyle = "#f6f1e8";
+  for (let n = 0; n <= 8; n++) g.fillRect(X(-4.88 + n * 1.22) - 3, 0, 6, 3520);
+  g.fillRect(X(-4.88), Zp(0) - 5, X(4.88) - X(-4.88), 10);                       // start line
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? "#f6f1e8" : "#1d1d24"; g.fillRect(X(-4.88) + i * (X(4.88) - X(-4.88)) / 24, Zp(-40) - 12 + j * 12, (X(4.88) - X(-4.88)) / 24 + 1, 12); }
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#f6f1e8";
+  for (let n = 1; n <= 8; n++) { const x = X(-4.27 + (n - 1) * 1.22); g.save(); g.translate(x, Zp(1.4)); g.scale(1, 0.55); g.font = `900 64px ${FONT}`; g.fillText(String(n), 0, 0); g.restore(); }
+  g.save(); g.translate(X(-2.0), Zp(3.6)); g.scale(1, 0.5); g.font = `900 120px ${FONT}`; g.fillText("START", 0, 0); g.restore();
+  g.save(); g.translate(X(2.2), Zp(3.6)); g.scale(1, 0.5); g.font = `900 110px ${FONT}`; g.fillText(o.trackText ?? "@FOOTBALLESE", 0, 0); g.restore();
+  g.save(); g.translate(X(0), Zp(-38.2)); g.scale(1, 0.5); g.font = `900 120px ${FONT}`; g.fillText("FINISH", 0, 0); g.restore();
+  const trk = P(X1 - X0, LEN, M(tex(c), { key: "laser_track" }), [0, 0.004, (Z0 + Z1) / 2], [-Math.PI / 2, 0, 0]); trk.receiveShadow = true; root.add(trk);
+  // infield (+x) and outfield grass, kerb
+  const turf = grass("#4a9a3e"); const tt = fit(turf, 1, 1, 1); tt.repeat.set(1, 12); tt.rotation = Math.PI / 2; tt.center.set(0.5, 0.5);
+  root.add(P(80, 140, M(tt, { key: "lt_turf" }), [X1 + 40, 0, -20], [-Math.PI / 2, 0, 0]));
+  root.add(P(20, 140, M(fit(grass("#3f8a36", false), 20, 140, 8), { key: "lt_out" }), [X0 - 10, -0.002, -20], [-Math.PI / 2, 0, 0]));
+  root.add(B(0.18, 0.08, LEN, M("#f4f4ee"), [X1 + 0.09, 0.04, (Z0 + Z1) / 2]));
+  // the pitch lines on the infield + a goal far off (it is a football stadium)
+  const lm = M(LINE, { flat: true }); for (const [w, d, x, z] of [[0.12, 100, 14, -20], [60, 0.12, 44, -20]] as number[][]) { const m = P(w, d, lm, [x, 0.012, z], [-Math.PI / 2, 0, 0]); m.layers.set(NOINK); root.add(m); }
+  root.add(at(K.goal({}), [44, 0, -62], 0));
+  // boards along the outside of the track and behind the finish
+  root.add(at(adBoards(90, o.boards), [X0 - 1.2, 0, -20], 90));
+  root.add(at(adBoards(60, o.boards), [14, 0, Z1 + 4], 0));
+  // banners on the side stand front
+  const banners: [string, string, string][] = o.banners ?? [];
+  banners.forEach(([t, bg, fg], i) => {
+    const [bc, bgc] = canvas(1024, 256); bgc.fillStyle = bg; bgc.fillRect(0, 0, 1024, 256); bgc.strokeStyle = fg; bgc.lineWidth = 14; bgc.strokeRect(14, 14, 996, 228);
+    bgc.fillStyle = fg; let fs = 130; bgc.font = `900 ${fs}px ${FONT}`; while (fs > 40 && bgc.measureText(t).width > 940) { fs -= 4; bgc.font = `900 ${fs}px ${FONT}`; } bgc.textAlign = "center"; bgc.textBaseline = "middle"; bgc.fillText(t, 512, 134);
+    const bw = 9, z = -6 - i * 12, m = P(bw, bw / 4, printed(tex(bc)), [X0 - 3.15, 2.15, z], [0, Math.PI / 2, 0]); root.add(m);
+  });
+  // stands: side (-x), behind the finish (-z), behind the start (+z)
+  root.add(at(fanStand({ w: 110, rows: 16, teams, cheer, seed: 4 }), [X0 - 3.3, 0, -20], 90));
+  root.add(at(fanStand({ w: 120, rows: 18, teams, cheer, seed: 5 }), [10, 0, Z1 - 2], 0));
+  root.add(at(fanStand({ w: 100, rows: 14, teams, cheer, seed: 6 }), [10, 0, Z0 + 10], 180));
+  root.add(at(fanStand({ w: 140, rows: 14, teams, cheer, seed: 7 }), [86, 0, -20], -90));
+  if (o.stadiumBoard) root.add(at(scoreboard({ home: o.home, away: o.away, title: o.title, sub: o.sub, clock: o.clock, scores: o.scores, w: 7, pole: 4 }), [-2, 15.5, Z1 - 10], 0));
+  for (const [x, z, rr] of [[-12, -80, 30], [60, -80, -30], [-12, 30, 150], [60, 30, -150]] as V3[]) root.add(at(K.floodlight({ h: 30 }), [x, 0, z], rr));
+  if (!o.noMachine) root.add(at(K.laserMachine({}), [0, 0, -46], 0));
+  root.add(tufts([X1 + 0.4, X1 + 8, -60, 16], 3800, []));
+  const lane = (n: number) => -4.27 + (n - 1) * 1.22;
+  const marks: Record<string, { p: V3; face?: number }> = { machine: { p: [0, 0, -46], face: 0 }, finish: { p: [0, 0, -40], face: 180 }, start: { p: [0, 0, 0], face: 180 } };
+  for (let n = 1; n <= 8; n++) { marks[`l${n}`] = { p: [lane(n), 0, 0], face: 180 }; marks[`f${n}`] = { p: [lane(n), 0, -40], face: 180 }; }
+  return { root, look: o.look ?? "golden", bounds: [[X0 - 2.4, 0.15, Z1 + 6], [80, 40, Z0 + 6]], marks };
+};

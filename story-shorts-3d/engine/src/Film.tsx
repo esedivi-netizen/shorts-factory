@@ -159,6 +159,9 @@ const OverlayItem: React.FC<{ o: Overlay; t: number; left: number; s: number; fp
   if (o.type === "counter") { const u = Math.min(1, t / (fps * 1.2)), v = (o.from ?? 0) + ((o.to ?? 100) - (o.from ?? 0)) * easeOut(u);
     return <div style={{ ...base, fontSize: (o.size ?? 140) * s, transform: `translate(-50%,-50%) scale(${t < 4 ? 0.7 + 0.3 * (t / 4) : 1})`, ...stroke(14 * s) }}>{(o.text ?? "{v}").replace("{v}", Math.round(v).toLocaleString("en-US"))}</div>; }
   if (o.type === "tvscore") return <TvScore o={o} t={t} left={left} s={s} fps={fps} />;
+  if (o.type === "scorebar") return <ScoreBar o={o} t={t} left={left} s={s} fps={fps} />;
+  if (o.type === "hud") return <Hud o={o} t={t} left={left} s={s} fps={fps} />;
+  if (o.type === "rewind") { const k = Math.floor(t / 4) % 2; return <div style={{ position: "absolute", left: 60 * s, top: 150 * s, fontFamily: "Montserrat", fontWeight: 900, fontSize: 74 * s, color: "#fff", opacity: k ? 1 : 0.75, textShadow: `0 0 ${12 * s}px rgba(0,0,0,0.6)`, ...stroke(8 * s) }}>◀◀ {o.text ?? "REWIND"}</div>; }
   if (o.type === "subscribe") return <SubPill o={o} t={t} left={left} s={s} fps={fps} />;
   if (o.type === "arrow") { const bob = Math.sin((t / fps) * Math.PI * 4) * 12 * s;
     return <div style={{ ...base, fontSize: (o.size ?? 110) * s, transform: `translate(-50%,-100%) translateY(${bob}px) rotate(${o.rot ?? 0}deg)`, color: o.color ?? "#ffd23a", ...stroke(12 * s) }}>{o.text ?? "⬇"}</div>; }
@@ -182,6 +185,52 @@ const SubPill: React.FC<{ o: Overlay; t: number; left: number; s: number; fps: n
     <div style={{ position: "absolute", left: 40 * s, top: 74 * s, width: 210 * s, height: 72 * s, borderRadius: 36 * s, background: liked ? "#ffffff" : "#e9e9ee", color: "#111", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 * s, transform: `scale(${tap(0.7)})` }}>{<svg width={34 * s} height={34 * s} viewBox="0 0 24 24" style={{ marginRight: 10 * s }}><path fill="#111" d="M2 10h4v12H2zM22 11c0-1.1-.9-2-2-2h-6.3l1-4.6c.1-.6-.2-1.3-.7-1.6L13 2 7 8.6V20c0 1.1.9 2 2 2h9c.8 0 1.5-.5 1.8-1.2l2.2-6.6V11z"/></svg>}{liked ? "LIKED" : "LIKE"}</div>
     <div style={{ position: "absolute", right: 40 * s, top: 74 * s, width: 320 * s, height: 72 * s, borderRadius: 36 * s, background: subbed ? "#4a4a55" : "#e5202a", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 * s, transform: `scale(${tap(1.3)})` }}>{subbed ? "SUBSCRIBED ✓" : "SUBSCRIBE"}</div>
     {fingerOn && <div style={{ position: "absolute", left: `${fx * 100}%`, top: `${fy * 100}%`, width: 46 * s, height: 46 * s, borderRadius: "50%", background: "rgba(255,255,255,0.55)", border: `${5 * s}px solid #fff`, transform: "translate(-50%,-50%)" }} />}
+  </div>;
+};
+
+// ---------------------------------------------------------------- broadcast score bar (style of the user's template:
+// icon tile, light clock box, navy-to-blue bar with codes + digits, team colour end caps). Original ball icon, no marks.
+// o.scores [[frame,h,a]] are frames relative to the overlay start; o.clocks [[frame,"02:00"]]; o.events [[frame,"MBAPPÉ 2'"]]
+const ScoreBar: React.FC<{ o: Overlay; t: number; left: number; s: number; fps: number }> = ({ o, t, left, s }) => {
+  const open = o.run ? 1 : Math.min(1, t / 8), e = 1 - Math.pow(1 - open, 3), out = o.run && !o.from ? 1 : Math.min(1, left / 6);
+  let hs = 0, as = 0, flipT = 1e9, flipSide = 0;
+  for (const [ft, h, a] of o.scores ?? [[0, 0, 0]]) if (t >= ft) { if (h !== hs) { flipSide = -1; flipT = t - ft; } else if (a !== as) { flipSide = 1; flipT = t - ft; } hs = h; as = a; }
+  let clock = o.clock ?? "00:00"; for (const [ft, c] of o.clocks ?? []) if (t >= ft) clock = c;
+  let ev = "", evT = 1e9; for (const [ft, x] of o.events ?? []) if (t >= ft) { ev = x; evT = t - ft; }
+  const pop = (side: number) => side === flipSide && flipT < 12 ? 1 + 0.45 * Math.sin((flipT / 12) * Math.PI) : 1;
+  const flash = (side: number) => side === flipSide && flipT < 10 ? 1 - flipT / 10 : 0;
+  const hc = o.hc ?? "#d6303a", ac = o.ac ?? "#ffffff", W = 1000, H = 80;
+  const evOn = evT < 60, evU = evOn ? Math.min(1, evT / 6) * Math.min(1, (60 - evT) / 6) : 0;
+  return <div style={{ position: "absolute", left: "50%", top: `${(o.y ?? 0.085) * 100}%`, width: W * s, height: H * s, transform: `translate(-50%,0) scaleX(${0.6 + 0.4 * e})`, opacity: out * e, fontFamily: "Montserrat", filter: `drop-shadow(0 ${5 * s}px ${8 * s}px rgba(0,0,0,0.5))` }}>
+    <div style={{ position: "absolute", left: 0, top: 0, width: 80 * s, height: H * s, background: "linear-gradient(135deg,#2a52ff,#1a2fd0)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <svg width={56 * s} height={56 * s} viewBox="-30 -30 60 60"><circle r={26} fill="#fff" stroke="#14106a" strokeWidth={3} /><polygon points="0,-9 8.6,-2.8 5.3,7.3 -5.3,7.3 -8.6,-2.8" fill="#14106a" />{[0, 72, 144, 216, 288].map(a => { const r = (a - 90) * Math.PI / 180; return <line key={a} x1={Math.cos(r) * 9} y1={Math.sin(r) * 9} x2={Math.cos(r) * 22} y2={Math.sin(r) * 22} stroke="#14106a" strokeWidth={3} />; })}</svg></div>
+    <div style={{ position: "absolute", left: 80 * s, top: 0, width: 220 * s, height: H * s, background: "#edf0f7", color: "#1b1f5e", fontSize: 54 * s, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", letterSpacing: 2 * s }}>{clock}</div>
+    <div style={{ position: "absolute", left: 312 * s, top: 0, width: 14 * s, height: H * s, background: hc }} />
+    <div style={{ position: "absolute", left: 326 * s, top: 0, width: 660 * s, height: H * s, background: "linear-gradient(90deg,#120c6e,#1d14a6 55%,#1a12a0)", color: "#fff", fontSize: 50 * s, fontWeight: 600 }}>
+      <div style={{ position: "absolute", left: 26 * s, top: 0, height: "100%", display: "flex", alignItems: "center", letterSpacing: 4 * s }}>{o.home ?? "HOM"}</div>
+      <div style={{ position: "absolute", right: 26 * s, top: 0, height: "100%", display: "flex", alignItems: "center", letterSpacing: 4 * s }}>{o.away ?? "AWY"}</div>
+      {([[-1, hs, 285], [1, as, 375]] as [number, number, number][]).map(([side, v, x]) => <div key={side} style={{ position: "absolute", left: x * s, top: 0, width: 0, height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ transform: `scale(${pop(side)})`, color: flash(side) > 0 ? "#ffe36a" : "#fff", textShadow: flash(side) > 0 ? `0 0 ${24 * s}px rgba(255,230,120,${flash(side)})` : "none" }}>{v}</div></div>)}
+      <div style={{ position: "absolute", left: 329 * s, top: 18 * s, width: 3 * s, height: 44 * s, background: "rgba(255,255,255,0.35)" }} />
+      <div style={{ position: "absolute", left: 218 * s, top: 0, height: "100%", display: "flex", alignItems: "center", color: "rgba(255,255,255,0.3)", fontSize: 40 * s }}>)</div>
+      <div style={{ position: "absolute", left: 430 * s, top: 0, height: "100%", display: "flex", alignItems: "center", color: "rgba(255,255,255,0.3)", fontSize: 40 * s }}>(</div>
+    </div>
+    <div style={{ position: "absolute", left: 986 * s, top: 0, width: 14 * s, height: H * s, background: ac }} />
+    {evOn && <div style={{ position: "absolute", left: 326 * s, top: H * s, width: 660 * s, height: 62 * s, overflow: "hidden" }}>
+      <div style={{ transform: `translateY(${(1 - evU) * -62 * s}px)`, height: 62 * s, background: "#ffffff", color: "#120c6e", fontSize: 38 * s, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center", letterSpacing: 2 * s }}>⚽ {ev}</div></div>}
+  </div>;
+};
+// ---------------------------------------------------------------- the machine's "sensor feed" HUD (full-frame: red
+// scanlines + tint, header, corner text lines, a blinking dot). Put it over a shot to make it the machine's camera.
+const Hud: React.FC<{ o: Overlay; t: number; left: number; s: number; fps: number }> = ({ o, t, s }) => {
+  const blink = Math.floor(t / 8) % 2 === 0, red = o.color ?? "#ff3b30";
+  return <div style={{ position: "absolute", inset: 0, fontFamily: "Montserrat", fontWeight: 800, color: red, pointerEvents: "none" }}>
+    <div style={{ position: "absolute", inset: 0, background: "rgba(255,80,40,0.10)", mixBlendMode: "multiply" }} />
+    <div style={{ position: "absolute", inset: 0, backgroundImage: `repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0px, rgba(0,0,0,0.13) ${2 * s}px, transparent ${2 * s}px, transparent ${6 * s}px)` }} />
+    <div style={{ position: "absolute", left: 50 * s, top: 300 * s, fontSize: 40 * s, letterSpacing: 2 * s }}>{o.text ?? "LX-0 // SENSOR FEED"}</div>
+    {blink && <div style={{ position: "absolute", right: 70 * s, top: 306 * s, width: 26 * s, height: 26 * s, borderRadius: "50%", background: red }} />}
+    {[[50, 300], [1030, 300], [50, 1500], [1030, 1500]].map(([x, y], i) => <div key={i} style={{ position: "absolute", left: (x - (i % 2 ? 60 : 0)) * s, top: (y - (i > 1 ? 60 : -60)) * s, width: 60 * s, height: 60 * s, borderLeft: i % 2 ? "none" : `${5 * s}px solid ${red}`, borderRight: i % 2 ? `${5 * s}px solid ${red}` : "none", borderTop: i > 1 ? "none" : `${5 * s}px solid ${red}`, borderBottom: i > 1 ? `${5 * s}px solid ${red}` : "none" }} />)}
+    <div style={{ position: "absolute", left: 50 * s, top: 1350 * s, fontSize: 36 * s, lineHeight: 1.3 }}>{(o.lines ?? []).map((l, i) => <div key={i}>{l}</div>)}</div>
   </div>;
 };
 const TvScore: React.FC<{ o: Overlay; t: number; left: number; s: number; fps: number }> = ({ o, t, left, s, fps }) => {

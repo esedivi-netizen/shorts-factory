@@ -101,6 +101,19 @@ export const LOOKS: Record<string, Look> = {
     grade: G([0, 0.1, 0.28, 0.6, 0.835, 0.945, 1], [1.0, 1.05, 1.0], [0.01, 0.002], [0.006, 0], [0.12, 0.45]),
     exposure: 1.0,
   },
+  // warm late-afternoon exterior (laser race): sun still high enough to light the ground, peach sky, true-colour
+  // turf and track (golden's violet shade turns red track purple and grass blue)
+  sunset_warm: {
+    interior: false, az: 35, el: 26,
+    lit: [1.62, 1.36, 1.05], shade: [0.42, 0.36, 0.38], lift: [0.05, 0.05, 0.08], lambert: 0.35, sideK: 0.84, term: 0.18, sat: 1.1, bounce: [0.03, 0.015, 0],
+    practical: 0.7, charTint: [1, 0.94, 0.86], charShade: 0.88,
+    sky: { c: ["#ffd6a0", "#f7b98a", "#e9a08a", "#b79bb4", "#7f93c4"], e: [0, 4, 10, 20, 40] },
+    fog: "#f2c49a", fogNear: 60, fogFar: 420, bg: "#f2b98e",
+    sunCol: "#ffe0b8", sunI: 3.2, hemiSky: "#ffe6cc", hemiGround: "#8a6a50", hemiI: 0.6, shadowSoft: 2,
+    bloom: { threshold: 0.95, intensity: 0.7 },
+    grade: G([0, 0.1, 0.28, 0.6, 0.835, 0.945, 1], [1.04, 1.02, 0.97], [0.012, 0.002], [0.004, 0], [0.12, 0.45]),
+    exposure: 1.0,
+  },
   // sunset exterior: backlit low sun, peach horizon, violet-blue shadows
   golden: {
     interior: false, az: 12, el: 9,

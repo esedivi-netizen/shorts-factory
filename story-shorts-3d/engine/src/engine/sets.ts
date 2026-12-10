@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { B, Bf, C, P, M, glow, group, at, V3 } from "./kit";
 import { blocks, carpet, ceiling, wood, wallpaper, stone, marble, grass, dirt, rug, tiles, plaster, fit, tone, screen } from "./paint";
 import * as K from "./props";
-import { penalty } from "./football";
+import { penalty, laserTrack } from "./football";
 
 export type Mark = { p: V3; face?: number; sit?: boolean };
 export type SetBuild = { root: THREE.Group; marks: Record<string, Mark>; bounds: [V3, V3]; look: string; floorY?: number };
@@ -279,7 +279,7 @@ const market = (o: O): SetBuild => {
 
 export const SETS: Record<string, (o: O) => SetBuild> = {
   office, side_room: sideRoom, boss_office: bossOffice, hallway, classroom, living_room: livingRoom, throne_hall: throneHall, card,
-  stadium, street, castle_gate: castleGate, field, market, penalty,
+  stadium, street, castle_gate: castleGate, field, market, penalty, laser_track: laserTrack,
 };
 export const buildSet = (name: string, opts: O = {}) => {
   const f = SETS[name];

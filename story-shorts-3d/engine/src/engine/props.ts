@@ -379,7 +379,61 @@ export const policeCar = (o: O = {}) => {
 /** handcuffs (a small prop to place on a hand position or a table) */
 export const cuffs = () => { const m = M("#b8bec9"); return group(T(0.05, 0.01, m, [-0.06, 0.05, 0], [deg(90), 0, 0]), T(0.05, 0.01, m, [0.06, 0.05, 0], [deg(90), 0, 0]), B(0.06, 0.008, 0.008, m, [0, 0.05, 0])); };
 
+
+// ---- laser race: the turret (LX-0) and its beams. Beam opts: from/to [x,y,z] world points (relative to the prop's
+// placement, so place beams at [0,0,0]), on: [[f0, f1], ...] global frames (grows from "from" over 2 frames), color.
+export const laserMachine = (o: O = {}) => {
+  const dark = M("#2b2f3a"), grey = M("#c9ccd3"), g = group();
+  g.add(B(1.6, 0.3, 1.6, dark, [0, 0.15, 0], [0, 0, 0], 0.04));
+  const [hc, hg] = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 32; return [c, c.getContext("2d")!] as const; })();
+  for (let i = 0; i < 16; i++) { hg.fillStyle = i % 2 ? "#1b1b1b" : "#f2c230"; hg.beginPath(); hg.moveTo(i * 16, 32); hg.lineTo(i * 16 + 16, 0); hg.lineTo(i * 16 + 32, 0); hg.lineTo(i * 16 + 16, 32); hg.fill(); }
+  const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace;
+  for (const r of [0, 90, 180, 270]) { const pl = P(1.6, 0.2, printed(ht), [Math.sin(deg(r)) * 0.81, 0.17, Math.cos(deg(r)) * 0.81], [0, deg(r), 0]); g.add(pl); }
+  g.add(C(0.16, 0.2, 1.7, dark, [0, 1.15, 0], 16));
+  g.add(B(1.25, 0.8, 0.9, grey, [0, 2.3, 0], [0, 0, 0], 0.06));
+  g.add(B(1.27, 0.12, 0.92, M("#d6303a"), [0, 2.62, 0]));
+  const lbl = P(0.9, 0.3, printed(sign("LX-0", { w: 256, h: 86, bg: "#1d2230", fg: "#ffffff", weight: 900 })), [-0.0, 2.25, 0.455]); g.add(lbl);
+  g.add(C(0.2, 0.2, 0.35, dark, [0.3, 2.25, 0.6], 20, [deg(90), 0, 0]));
+  const lens = C(0.13, 0.13, 0.05, glow("#ff3030", 6), [0.3, 2.25, 0.79], 20, [deg(90), 0, 0]); lens.layers.set(NOINK); g.add(lens);
+  g.add(C(0.02, 0.02, 0.6, dark, [-0.45, 2.95, -0.2], 6)); const tip = S(0.05, glow("#ff3030", 4), [-0.45, 3.27, -0.2]); tip.layers.set(NOINK); g.add(tip);
+  onTick(tip, (_t, f) => { tip.visible = Math.floor(f / 8) % 2 === 0; });
+  return g;
+};
+export const laserBeam = (o: O = {}) => {
+  const a = new THREE.Vector3(...((o.from ?? [0, 2.25, 0]) as V3)), b = new THREE.Vector3(...((o.to ?? [0, 1, 20]) as V3));
+  const len = a.distanceTo(b), col = o.color ?? "#ff2a2a", on: [number, number][] = o.on ?? [[0, 1e9]];
+  const g = group(), core = C(0.025, 0.025, 1, glow("#fff2f0", 5), [0, 0.5, 0], 8), halo = C(0.09, 0.09, 1, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(3), transparent: true, opacity: 0.55, depthWrite: false }), [0, 0.5, 0], 10);
+  const spark = S(0.22, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(4), transparent: true, opacity: 0.8, depthWrite: false }), [0, 1, 0]);
+  for (const m of [core, halo, spark]) { m.layers.set(NOINK); m.castShadow = false; g.add(m); }
+  g.position.copy(a); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  onTick(g, (_t, f) => { const w = on.find(([f0, f1]) => f >= f0 && f < f1); g.visible = !!w; if (!w) return;
+    const k = Math.min(1, (f - w[0] + 1) / 2) * len; g.scale.set(1, k, 1); const sp = 0.7 + 0.3 * Math.sin(f * 2.1); spark.scale.set(sp, sp / Math.max(0.001, k), sp); });
+  return g;
+};
+
+// a thrown kunai: flies from "from" to "to" between global frames f0..f1 (spinning, slight arc), then sticks at "to"
+// (tilted into the ground). hideAt: global frame it burns away (with a flash).
+export const kunai = (o: O = {}) => {
+  const a = new THREE.Vector3(...((o.from ?? [0, 1.3, 0]) as V3)), b = new THREE.Vector3(...((o.to ?? [0, 0.1, -10]) as V3));
+  const f0 = o.f0 ?? 0, f1 = o.f1 ?? 10, hideAt = o.hideAt ?? 1e9, steel = M("#b9c0cc"), g = group(), k = group();
+  k.add(C(0, 0.06, 0.32, steel, [0, 0.16, 0], 4)); k.add(C(0.06, 0.06, 0.03, steel, [0, -0.01, 0], 4));
+  k.add(C(0.018, 0.018, 0.16, M("#2b2b33"), [0, -0.1, 0], 8)); k.add(T(0.035, 0.008, M("#2b2b33"), [0, -0.2, 0]));
+  k.scale.setScalar(o.scale ?? 1.6); g.add(k);
+  const fl = S(0.35, new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb070").multiplyScalar(4), transparent: true, opacity: 0.85, depthWrite: false })); fl.layers.set(NOINK); g.add(fl);
+  onTick(g, (_t, f) => {
+    fl.visible = f >= hideAt && f < hideAt + 5; if (fl.visible) { fl.position.copy(k.position); fl.scale.setScalar(0.5 + (f - hideAt) * 0.15); }
+    k.visible = f < hideAt && f >= (o.showFrom ?? -1e9);
+    const u = Math.max(0, Math.min(1, (f - f0) / Math.max(1, f1 - f0)));
+    k.position.lerpVectors(a, b, u); k.position.y += Math.sin(u * Math.PI) * (o.arc ?? 0.6);
+    const dir = b.clone().sub(a).normalize();
+    k.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    if (u < 1) k.rotateY(f * 0.9); else k.rotateX(0.5);
+  });
+  return g;
+};
+
 export const PROPS: Record<string, (o: O) => THREE.Object3D> = {
+  laser_machine: laserMachine, laser_beam: laserBeam, kunai,
   desk, monitor, tray, office_chair: officeChair, chair, table, door, wall_clock: wallClock, calendar: wallCalendar, window: window_,
   bookshelf, plant, cactus, box, crate, cabinet, water_cooler: waterCooler, trashcan, whiteboard, corkboard, poster, fire_alarm: fireAlarm,
   scroll, lamp, sofa, bench, red_button: redButton, throne, pillar, banner, urn, goblet, chest, goal, ball, scoreboard, floodlight, stand,

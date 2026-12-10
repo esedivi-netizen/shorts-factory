@@ -6,14 +6,14 @@
 export const INK = "#1c1a24";
 const MOUTH = "#5a1e28", TONGUE = "#e86e78", WHITE = "#ffffff";
 
-export type Hair = "none" | "short" | "side" | "bowl" | "spiky" | "balding" | "long" | "bun" | "curly" | "ponytail" | "mohawk" | "fringe" | "afro" | "dreads" | "buzz" | "slick";
+export type Hair = "none" | "short" | "side" | "bowl" | "spiky" | "balding" | "long" | "bun" | "curly" | "ponytail" | "mohawk" | "fringe" | "afro" | "dreads" | "buzz" | "slick" | "cone";
 export type Hat = "none" | "cap" | "official" | "crown" | "helmet" | "tophat" | "police" | "chef" | "beanie" | "hardhat" | "headband" | "wizard" | "turban";
 export type Outfit = "suit" | "shirt" | "jersey" | "robe" | "dress" | "hoodie" | "labcoat" | "uniform" | "tshirt" | "armor";
 export type Build = "adult" | "kid" | "stout" | "tall";
 export type Expr = "neutral" | "smile" | "grin" | "laugh" | "sad" | "worried" | "shocked" | "angry" | "smug" | "sleepy" | "determined" | "surprised" | "scared" | "cry" | "love" | "dead" | "nervous" | "proud";
 export type Pose = "stand" | "hips" | "wave" | "point" | "arms_up" | "hands_head" | "shrug" | "cross" | "think" | "hold" | "present" | "facepalm" | "salute" | "type" | "walk" | "run" | "jump" | "clap" | "fist" | "reach" | "phone" | "sit" | "sit_type" | "kick" | "bow" | "dance" | "beg" | "lean" | "raise" | "cheek" | "cuffed" | "block" | "dive" | "keeper" | "celebrate" | "dribble" | "jockey" | "swagger";
-export type Item = "none" | "phone" | "paper" | "cup" | "trophy" | "keys" | "briefcase" | "sign" | "ball" | "goblet" | "scroll" | "book" | "money" | "microphone" | "flag" | "umbrella" | "box" | "pen" | "coin" | "letter" | "map" | "food";
-export type Fx = "none" | "sweat" | "question" | "exclaim" | "anger" | "sparkle" | "zzz" | "hearts" | "tears" | "dizzy" | "idea" | "blush" | "steam" | "shine";
+export type Item = "none" | "phone" | "paper" | "cup" | "trophy" | "keys" | "briefcase" | "sign" | "ball" | "goblet" | "scroll" | "book" | "money" | "microphone" | "flag" | "umbrella" | "box" | "pen" | "coin" | "letter" | "map" | "food" | "katana" | "lightfinger";
+export type Fx = "none" | "sweat" | "question" | "exclaim" | "anger" | "sparkle" | "zzz" | "hearts" | "tears" | "dizzy" | "idea" | "blush" | "steam" | "shine" | "lightning" | "aura";
 
 export type CharSpec = {
   skin?: string;          // face colour: the reference uses off-white "#f4f1ec"; peach "#ffe2c2", tan "#e8b98f", brown "#b9805a", dark "#7a4e33"
@@ -33,6 +33,9 @@ export type CharSpec = {
   build?: Build; height?: number; // metres (default adult 1.72, kid 1.2)
   headShape?: "round" | "bean" | "wide" | "egg";
   brows?: boolean;        // always show brows (expressive characters)
+  // power-race gear (original takes on anime archetypes; never exact costumes or symbols)
+  gear?: ("swords" | "cape" | "coat" | "staff" | "ring" | "weights" | "plate" | "scar" | "shades" | "sash")[];
+  eyeColor?: string; capeColor?: string; capeHem?: string; auraColor?: string; orb?: string;
 };
 export type CharState = {
   expr: Expr; mouth: number;   // 0 closed .. 1 open (talking)
@@ -55,7 +58,7 @@ export const mixHex = (a: string, b: string, t: number) => {
 };
 const darker = (c: string, k: number) => mixHex(c, "#2a2350", 1 - k);
 
-const DEF: Required<Omit<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms">> & Pick<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms"> = {
+const DEF: Required<Omit<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb">> & Pick<CharSpec, "number" | "mustache" | "beard" | "tie" | "backName" | "stripes" | "hoops" | "shorts" | "badge" | "socks" | "boots" | "blush" | "stickArms" | "gear" | "eyeColor" | "capeColor" | "capeHem" | "auraColor" | "orb"> = {
   skin: "#f4f1ec", hair: "short", hairColor: "#22202a", hat: "none", hatColor: "#2b2b33", outfit: "shirt", color: "#4a8fd8", color2: "#ffffff",
   tie: null, pants: "#2b3040", shoes: INK, number: undefined, lanyard: false, glasses: false, eyeshade: null, mustache: null, beard: null, earrings: false,
   build: "adult", height: 1.72, headShape: "round", brows: false,
@@ -171,6 +174,19 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (L.lean) { g.translate(300, 975); g.rotate(rad(L.lean) * (st.pointDir ?? 1) * (st.pose === "walk" || st.pose === "run" ? Math.sign(look || 1) : 1)); g.translate(-300, -975); }
   const skin = S.skin, robe = S.outfit === "robe" || S.outfit === "dress";
 
+  const gear = new Set(S.gear ?? []);
+  if (st.fx === "aura") { const ac = S.auraColor ?? "#ffd76a", rg = g.createRadialGradient(300, 560, 60, 300, 560, 520);
+    rg.addColorStop(0, ac + "cc"); rg.addColorStop(0.55, ac + "55"); rg.addColorStop(1, ac + "00"); g.fillStyle = rg; g.fillRect(-150, -150, 900, 1150); }
+  if (gear.has("cape") || gear.has("coat")) {
+    const cc = S.capeColor ?? "#f6f4ee", wave = Math.sin(st.phase * Math.PI * 2) * 14, moving = st.pose === "run" || st.pose === "dribble";
+    const yb = gear.has("coat") ? 930 : 900, fl = moving ? 70 : 0;
+    const back: P2[] = [[300 - G.tw / 2 - 10, sh - 30], [300 + G.tw / 2 + 10, sh - 30], [300 + G.tb / 2 + 70 + fl, yb + wave], [300 - G.tb / 2 - 70 - fl, yb - wave]];
+    p.fill(back, darker(cc, 0.86), 10);
+    if (S.capeHem) { const n = 7, x0 = back[3][0], x1 = back[2][0]; const pts: P2[] = [[x0, back[3][1]]];
+      for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, yy = back[3][1] + (back[2][1] - back[3][1]) * i / n; pts.push([x, yy - (i % 2 ? 90 : 40)]); }
+      pts.push([x1, back[2][1]]); p.fill(pts, S.capeHem, 0); p.path(back); g.lineWidth = 10; g.strokeStyle = INK; g.stroke(); }
+  }
+
   // ---- back hair (long / ponytail) behind everything
   if (S.hair === "long") p.fill(rrect(hx - G.hr * 0.98, hy - G.hv * 0.4, hx + G.hr * 0.98, hy + G.hv * 1.35, 60, 30), S.hairColor);
   if (S.hair === "ponytail") p.fill(superEll(hx - look * 40 + 120 * (look >= 0 ? -1 : 1), hy + 40, 50, 110, 2, 2), S.hairColor);
@@ -189,6 +205,11 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   } else {
     for (const side of [-1, 1]) p.ell(300 + side * 32, 966, 26, 12, S.shoes, 0);
   }
+
+  if (gear.has("weights") && (!robe || st.pose === "run")) for (const side of [-1, 1]) {
+    const ang = side < 0 ? L.ll : L.rl, ch = limb(300 + side * G.legGap, legY0, side, [ang[0], -ang[1]], legLen / 2), k = ch[1], f2 = ch[2];
+    const m: P2 = [k[0] + (f2[0] - k[0]) * 0.72, k[1] + (f2[1] - k[1]) * 0.72];
+    p.fill(rrect(m[0] - 30, m[1] - 26, m[0] + 30, m[1] + 26, 9), "#6b4a2e", 7); p.stroke([[m[0] - 30, m[1]], [m[0] + 30, m[1]]], 5, "#4a3220"); }
 
   // ---- torso / clothing
   const tTop = sh - 30, tBot = robe ? 955 : hip + 25, tw = G.tw / 2, tb = G.tb / 2;
@@ -242,6 +263,12 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (S.lanyard) { p.stroke([[300 - 34, tTop], [300, tTop + 150], [300 + 34, tTop]], 5, "#3a6fc4"); p.fill(rrect(282, tTop + 145, 318, tTop + 192, 5), "#f4f4f2", 4); p.fill(rrect(286, tTop + 150, 314, tTop + 162, 2), "#3a6fc4", 0); }
   g.restore();
   p.path(body); g.lineWidth = 11; g.strokeStyle = INK; g.stroke();
+  if (gear.has("coat") && !st.back) { const cc = S.capeColor ?? "#f6f4ee";
+    for (const sd of [-1, 1]) { p.fill([[300 + sd * (tw - 46), tTop - 4], [300 + sd * (tw + 16), tTop - 4], [300 + sd * (tb + 30), tBot + 60], [300 + sd * (tb - 30), tBot + 60]], cc, 8);
+      p.fill(rrect(300 + sd * (tw - 10) - 34, tTop - 26, 300 + sd * (tw - 10) + 34, tTop + 6, 10), "#e8b632", 6); } }
+  if (gear.has("sash")) { p.fill(rrect(300 - tb - 6, tBot - 46, 300 + tb + 6, tBot - 12, 6), "#d6303a", 6); p.fill([[300 + tb - 20, tBot - 30], [300 + tb + 50, tBot + 50], [300 + tb + 20, tBot + 60]], "#d6303a", 6); }
+  if (gear.has("swords")) for (let i = 0; i < 3; i++) { const x = 300 - tb - 10 + i * 16, y = tBot - 30 - i * 10;
+    p.stroke([[x - 90, y + 150], [x + 70, y - 60]], 20, ["#1d1d24", "#f1efe8", "#7a1f2a"][i]); p.stroke([[x + 70, y - 60], [x + 110, y - 112]], 14, "#2b2b33"); p.ell(x + 66, y - 55, 16, 10, "#e8b632", 4); }
 
   // ---- arms (black sticks) + hands; "cross" draws folded forearms across the chest
   const shY = sh + 8, shX = tw - 4;
@@ -271,6 +298,10 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (!behindHead) { drawArm(-1); drawArm(1); }
   if (L.hands === "cuffed") { const y = shY + 175; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(300 + sd * 16, y, 17, 12, 0, 0, Math.PI * 2); g.lineWidth = 7; g.strokeStyle = "#9aa3b2"; g.stroke(); } p.stroke([[300 - 4, y], [300 + 4, y]], 5, "#9aa3b2"); }
   else { drawArm(-1); if (L.hands === "head") drawArm(1); }
+
+  if (gear.has("ring")) { g.beginPath(); g.ellipse(300, sh - 22, G.tw * 0.62, 34, 0, 0, Math.PI * 2); g.lineWidth = 30; g.strokeStyle = INK; g.stroke(); g.lineWidth = 18; g.strokeStyle = "#7ec8f2"; g.stroke(); }
+  if (gear.has("staff")) { const [x, y] = arms[1][2]; p.stroke([[x + 6, y + 260], [x - 10, y - 330]], 22, INK); p.stroke([[x + 6, y + 260], [x - 10, y - 330]], 11, "#e3ddd0");
+    p.fill([[x - 40, y - 330], [x + 22, y - 330], [x + 2, y - 380], [x - 22, y - 380]], "#e8b632", 6); p.ell(x - 10, y - 412, 34, 34, S.orb ?? "#5a7bea", 7); p.dot(x - 20, y - 424, 8, "rgba(255,255,255,0.8)"); }
 
   // ---- head
   const shapeK = S.headShape === "bean" ? [2.2, 2.6, 0.06] : S.headShape === "wide" ? [2.5, 2.2, 0.0] : S.headShape === "egg" ? [2.0, 2.4, 0.12] : [2.15, 2.25, 0.03];
@@ -313,6 +344,11 @@ export function drawCharacter(g: CanvasRenderingContext2D, spec: CharSpec, st: C
   if (S.mustache) { for (const s of [-1, 1]) p.fill([[fx0, my - 22], [fx0 + s * 46, my - 14], [fx0 + s * 58, my + 4], [fx0 + s * 30, my - 8]], S.mustache, 0); }
   if (S.beard) { const b = superEll(hx + look * 30, hy + G.hv * 0.72, G.hr * 0.74, G.hv * 0.4, 2.4, 2.0); g.save(); p.path(head); g.clip(); g.globalAlpha = 0.82; p.fill(b, S.beard, 0); g.globalAlpha = 1; g.restore(); p.path(head); g.lineWidth = 12; g.strokeStyle = INK; g.stroke(); drawMouth(p, g, st, fx0, my + 6); }
   if (S.earrings) for (const s of [-1, 1]) p.dot(hx + s * G.hr * 0.96, hy + G.hv * 0.4, 9, "#e8c23a");
+  if (gear.has("plate")) { const top = hy - G.hv; p.fill(rrect(hx - G.hr * 1.02, top + G.hv * 0.34, hx + G.hr * 1.02, top + G.hv * 0.58, 12), S.hatColor === "#2b2b33" ? "#2c3d6e" : S.hatColor, 8);
+    p.fill(rrect(fx0 - 62, top + G.hv * 0.3, fx0 + 62, top + G.hv * 0.62, 10), "#c9ced8", 7); p.ell(fx0, top + G.hv * 0.46, 16, 16, "#ffffff", 5);
+    p.stroke([[fx0 - 16, top + G.hv * 0.46], [fx0 + 16, top + G.hv * 0.46]], 4); }
+  if (gear.has("scar")) { const x = fx0 - eg; p.stroke([[x - 10, ey - 60], [x + 8, ey + 62]], 9, "#b3262f"); for (const k of [-30, 0, 30]) p.stroke([[x - 14, ey + k], [x + 14, ey + k + 4]], 5, "#b3262f"); }
+  if (gear.has("shades")) { for (const s of [-1, 1]) p.ell(fx0 + s * eg, ey, 40, 34, "rgba(245,150,40,0.92)", 8); p.stroke([[fx0 - eg + 40, ey - 6], [fx0 + eg - 40, ey - 6]], 7); for (const s of [-1, 1]) p.dot(fx0 + s * eg - 12, ey - 12, 7, "rgba(255,255,255,0.8)"); }
   }
 
   // ---- arms in front of the face
@@ -358,8 +394,10 @@ function drawFace(p: Pen, g: CanvasRenderingContext2D, st: CharState, S: ReturnT
     if (happyClosed) { p.stroke(arc(ex, y + 8, 16, 14, 200, 340), 8); continue; }
     if (blink >= 0.9 || e === "sleepy") { p.stroke([[ex - 14, y + 2], [ex + 14, y + 2]], 8); continue; }
     if (e === "shocked" || e === "scared") { p.ell(ex, y, 24, 26 * (1 - blink * 0.8), WHITE, 7); p.dot(ex + st.look * 6, y + 2, 7); continue; }
-    if (e === "smug") { p.ell(ex, y + 4, 8, 9, INK, 0); p.stroke([[ex - 16, y - 4], [ex + 16, y - 4]], 7); continue; }
+    if (e === "smug") { if (S.eyeColor) p.ell(ex, y + 5, 14, 11, S.eyeColor, 4); p.ell(ex, y + 4, 8, 9, INK, 0); p.stroke([[ex - 16, y - 4], [ex + 16, y - 4]], 7); continue; }
     const ry = 15 * (1 - blink * 0.85);
+    if (S.eyeColor) { p.ell(ex + st.look * 4, y, 17, Math.max(3, ry + 6), S.eyeColor, 5); p.ell(ex + st.look * 4, y + 1, 7, Math.max(2, ry - 4), INK, 0); p.dot(ex + st.look * 4 - 5, y - 5, 4, "#ffffff"); }
+    else
     p.ell(ex + st.look * 4, y, 9, Math.max(2, ry), INK, 0);
   }
   if (e === "angry" || e === "determined") brow(10, e === "angry" ? -9 : -5);
@@ -407,6 +445,9 @@ function drawHair(p: Pen, g: CanvasRenderingContext2D, S: ReturnType<typeof full
     case "afro": { for (let i = 0; i <= 16; i++) { const a = Math.PI * 0.92 + (i / 16) * Math.PI * 1.16; p.ell(hx + Math.cos(a) * hr * 1.08, hy - hv * 0.12 + Math.sin(a) * hv * 1.12, 44, 40, c, 6); } p.fill(capPts(0.3, 0), c, 0); break; }
     case "dreads": { for (const i of [-5.2, -4.4, -3.6, 3.6, 4.4, 5.2]) { const x = hx + i * hr * 0.19; p.stroke([[x, hy - hv * 0.5], [x + Math.sign(i) * 10, hy + hv * 0.55]], 20, c); } p.fill(capPts(0.36, 10), c); break; }
     case "buzz": p.fill(capPts(0.46, 0), mixHex(c, "#9a8a7a", 0.45)); break;
+    case "cone": { p.fill(capPts(0.4, 8), c); const base = hy - hv * 0.55;
+      p.fill([[hx - hr * 0.82, base], [hx - hr * 0.5, top - 120], [hx - hr * 0.12, top - 200], [hx + hr * 0.12, top - 210], [hx + hr * 0.5, top - 130], [hx + hr * 0.82, base]], c);
+      for (let i = 1; i <= 3; i++) { const y = base - i * 62, w = hr * (0.8 - i * 0.17); p.stroke(arc(hx, y, w, 18, 10, 170), 6, mixHex(c, "#7a8aa0", 0.45)); } break; }
     case "slick": { p.fill(capPts(0.32, 4), c); for (let i = 0; i < 4; i++) p.stroke([[hx - hr * 0.7 + i * hr * 0.4, hy - hv * 0.55], [hx - hr * 0.3 + i * hr * 0.4, hy - hv * 0.95]], 5, mixHex(c, "#ffffff", 0.35)); break; }
   }
 }
@@ -455,6 +496,11 @@ function drawItem(p: Pen, g: CanvasRenderingContext2D, st: CharState, arms: Reco
     case "pen": p.stroke([[x - 10, y + 20], [x + 20, y - 60]], 10, "#3a6fc4"); break;
     case "coin": p.ell(x, y - 20, 26, 26, "#f0c23a", 6); break;
     case "map": p.fill([[x - 90, y - 90], [x + 90, y - 96], [x + 96, y + 30], [x - 84, y + 34]], "#efe2b8", 6); p.stroke([[x - 60, y - 30], [x - 10, y - 60], [x + 40, y - 10]], 5, "#d9453a"); break;
+    case "katana": { p.stroke([[x - 6, y + 30], [x + 14, y - 40]], 22, INK); p.stroke([[x - 6, y + 30], [x + 14, y - 40]], 12, "#2b2b33");
+      p.ell(x + 16, y - 44, 30, 10, "#e8b632", 5); p.fill([[x + 10, y - 48], [x + 26, y - 50], [x + 120, y - 330], [x + 104, y - 300]], "#e9edf3", 6);
+      p.stroke([[x + 20, y - 60], [x + 108, y - 300]], 4, "#ffffff"); break; }
+    case "lightfinger": { const rg = g.createRadialGradient(x, y, 4, x, y, 90); rg.addColorStop(0, "rgba(255,250,210,1)"); rg.addColorStop(0.4, "rgba(255,215,90,0.75)"); rg.addColorStop(1, "rgba(255,200,60,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(x, y, 90, 0, 7); g.fill(); g.fillStyle = "rgba(255,226,120,0.9)"; g.fillRect(x, y - 9, 900, 18); g.fillStyle = "#fffbe8"; g.fillRect(x, y - 3, 900, 6); break; }
     case "food": p.ell(x, y - 20, 50, 22, "#e0a050", 7); p.ell(x, y - 30, 40, 12, "#7cc77a", 0); break;
   }
 }
@@ -467,6 +513,10 @@ function drawFx(p: Pen, g: CanvasRenderingContext2D, st: CharState, hx: number, 
     case "question": case "exclaim": { g.font = "900 120px Montserrat"; g.textAlign = "center"; g.lineWidth = 14; g.strokeStyle = INK; g.fillStyle = st.fx === "question" ? "#ffffff" : "#ffd23a"; const t = st.fx === "question" ? "?" : "!"; g.strokeText(t, hx + hr * 0.75, topY + 30 + bob); g.fillText(t, hx + hr * 0.75, topY + 30 + bob); break; }
     case "anger": { const x = hx + hr * 0.6, y = hy - hv * 0.6; for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; p.stroke([[x + Math.cos(a) * 10, y + Math.sin(a) * 10], [x + Math.cos(a) * (32 + bob), y + Math.sin(a) * (32 + bob)]], 10, "#e2384d"); } break; }
     case "sparkle": case "shine": for (let i = 0; i < 3; i++) { const a = ph * 6 + i * 2.1, x = hx + Math.cos(a) * hr * 1.25, y = hy - hv * 0.4 + Math.sin(a) * hv; star(g, x, y, 22 + 8 * Math.sin(ph * 12 + i), "#ffe36a"); } break;
+    case "lightning": { const r = (k: number) => (Math.sin(k * 91.7 + ph * 40) * 0.5 + 0.5);
+      for (let b = 0; b < 5; b++) { const a = b * 1.26 + ph * 9, x0 = hx + Math.cos(a) * hr * 1.1, y0 = hy + 200 + Math.sin(a) * 380; const pts: P2[] = [[x0, y0]];
+        for (let i = 1; i < 5; i++) pts.push([x0 + (r(b * 7 + i) - 0.5) * 120, y0 + i * 42 * (b % 2 ? 1 : -1)]);
+        g.lineJoin = "miter"; p.stroke(pts, 16, "rgba(120,200,255,0.55)"); p.stroke(pts, 6, "#f2fbff"); } break; }
     case "zzz": { g.font = "900 60px Montserrat"; g.fillStyle = "#ffffff"; g.strokeStyle = INK; g.lineWidth = 8; for (let i = 0; i < 3; i++) { const yy = topY - i * 50 - ph * 30, xx = hx + hr * 0.6 + i * 34; g.strokeText("z", xx, yy); g.fillText("z", xx, yy); } break; }
     case "hearts": for (let i = 0; i < 3; i++) heart(p, hx - hr * 0.6 + i * hr * 0.6, topY - ((ph * 80 + i * 40) % 120), 18, "#e2384d"); break;
     case "dizzy": for (let i = 0; i < 4; i++) { const a = ph * Math.PI * 2 + (i * Math.PI) / 2; star(g, hx + Math.cos(a) * hr * 0.9, topY + 40 + Math.sin(a) * 24, 16, "#ffe36a"); } break;

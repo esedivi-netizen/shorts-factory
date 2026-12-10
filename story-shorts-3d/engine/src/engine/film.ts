@@ -45,7 +45,7 @@ export type ActorDef = {
 };
 export type PropDef = { prop: string; at: [number, number, number]; rot?: number; opts?: Record<string, unknown>; scale?: number };
 export type Transition = { type: "cut" | "whip" | "xfade" | "flash" | "dip" | "zoom" | "wipe"; color?: string; frames?: number; dir?: "left" | "right" | "up" | "down" };
-export type Overlay = { type: "stamp" | "subscribe" | "title" | "counter" | "arrow" | "label" | "map_pin" | "tvscore"; home?: string; away?: string; hc?: string; ac?: string; hc2?: string; ac2?: string; scores?: [number, number, number][]; clock?: string; run?: boolean; at: Anchor; until?: Anchor; text?: string; from?: number; to?: number; x?: number; y?: number; color?: string; size?: number; rot?: number; sfx?: string };
+export type Overlay = { type: "stamp" | "subscribe" | "title" | "counter" | "arrow" | "label" | "map_pin" | "tvscore" | "scorebar" | "hud" | "rewind"; home?: string; away?: string; hc?: string; ac?: string; hc2?: string; ac2?: string; scores?: [number, number, number][]; clock?: string; clocks?: [number, string][]; events?: [number, string][]; lines?: string[]; run?: boolean; at: Anchor; until?: Anchor; text?: string; from?: number; to?: number; x?: number; y?: number; color?: string; size?: number; rot?: number; sfx?: string };
 export type Shot = {
   id?: string; start: Anchor;
   set: string; setOpts?: Record<string, unknown>; look?: string;
