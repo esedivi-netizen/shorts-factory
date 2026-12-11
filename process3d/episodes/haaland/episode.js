@@ -208,16 +208,16 @@ export async function build({ scene, camera, words }) {
   const mediPose = (t, B) => {
     if (t < T.medi) return;
     const k = 1;
-    rotW(B.thighL, X, -1.45 * k); rotW(B.thighL, Y, 0.75 * k);
-    rotW(B.thighR, X, -1.45 * k); rotW(B.thighR, Y, -0.75 * k);
-    rotW(B.shinL, Y, -2.0 * k); rotW(B.shinR, Y, 2.0 * k);
+    rotW(B.thighL, X, -1.4 * k); rotW(B.thighL, Y, 0.6 * k);
+    rotW(B.thighR, X, -1.4 * k); rotW(B.thighR, Y, -0.6 * k);
+    rotW(B.shinL, Y, -2.3 * k); rotW(B.shinR, Y, 2.3 * k);
     rotW(B.armL, Z, -1.7 * k); rotW(B.armR, Z, 1.7 * k); rotW(B.armL, X, -0.45 * k); rotW(B.armR, X, -0.45 * k);
     rotW(B.foreL, Y, 0.5 * k); rotW(B.foreR, Y, -0.5 * k);
     rotW(B.head, X, -0.25 * k);
   };
   const extra = (t, B) => { kickPose(t, B); mediPose(t, B); };
   const pose = t => {
-    H.root.position.copy(rootAt(t));
+    H.root.position.copy(rootAt(t)); H.fullReset = t >= T.medi;
     const P = H.pose(t, weights, extra);
     if (t >= T.medi) { const hy = H.B.hips.getWorldPosition(V(0, 0, 0)).y; H.root.position.y += 0.2 - hy; H.root.updateMatrixWorld(true); H.pose(t, weights, extra); }
     P.root = H.root.position.clone(); P.root.y = 0; P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
@@ -235,7 +235,7 @@ export async function build({ scene, camera, words }) {
       if (t > T.kick + 0.75) { const a = t - T.kick - 0.75; p.copy(e).add(V(0.2 * a, -Math.min(1.9, 3 * a * a), 0.3 * Math.min(a, 0.3))); p.y = Math.max(0.11, p.y); }
       return [p, t * 60];
     }
-    return [V(1.2, 0.11, 40.5), 0];
+    return [V(1.2, -1, 40.5), 0];
   };
 
   // defenders: two grey mannequins (Xbot) left behind during the first run
@@ -259,7 +259,7 @@ export async function build({ scene, camera, words }) {
   const spLbl = sprite(label('36 KM/H', 1024, 256, 170, '#ffd23a'), 1.6, 0.4);
   // plate with a cow heart and liver
   const plate = group(scene, [-5.2, 0, 10.6]); plate.visible = false;
-  mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.03, 48), std('#f6f6f4', 0.25), [0, 1.2, 0], [0, 0, 0], plate);
+  mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.03, 48), std('#bfc3c9', 0.35, 0.4), [0, 1.2, 0], [0, 0, 0], plate);
   mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.2, 12), std('#c9ccd2', 0.3, 0.8), [0, 0.6, 0], [0, 0, 0], plate);   // stand
   const organ = (color, sx, sy, sz, pos, seed) => {
     const g = new THREE.IcosahedronGeometry(1, 24), p = g.attributes.position, RR = rng(seed);
@@ -268,10 +268,8 @@ export async function build({ scene, camera, words }) {
     g.computeVertexNormals();
     return mesh(g, new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3 }), pos, [0, 0, 0], plate);
   };
-  const heart = organ('#8e1f25', 0.11, 0.13, 0.1, [-0.1, 1.33, 0], 3); heart.rotation.z = 0.4;
-  mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 12), std('#c8a39a', 0.5), [-0.13, 1.46, 0], [0, 0, 0.3], plate);   // aorta stub
-  const liver = organ('#5a1d1c', 0.17, 0.05, 0.1, [0.14, 1.27, 0.02], 8);
-  const dietL = sprite(label('COW HEART + LIVER', 1600, 256, 120, '#ff8a7a'), 0.75, 0.12);
+  const heart = heartModel(); heart.scale.setScalar(0.13); heart.position.set(-0.13, 1.38, 0); heart.rotation.set(0, 0.15, -0.1); plate.add(heart);
+  const liver = liverModel(); liver.scale.setScalar(0.13); liver.position.set(0.16, 1.3, 0.02); liver.rotation.set(0, -0.15, 0); plate.add(liver);
   const goalsL = sprite(label('36', 512, 384, 300, '#ffd23a'), 1.5, 1.125);
   const recL = sprite(label('PL RECORD', 1024, 256, 150, '#ffffff'), 1.6, 0.4);
 
@@ -329,7 +327,7 @@ export async function build({ scene, camera, words }) {
     hLbl.position.set(P.root.x - 0.6, 1.95 * grow + 0.2, P.root.z); hLbl.material.opacity = hb * smooth(seg(t, w(19), w(19) + 0.2));
     spLbl.position.set(P.root.x - 0.1, 2.35, P.root.z + 0.3); spLbl.material.opacity = pulse(t, w(29) - 0.05, w(33), 0.15); spLbl.scale.setScalar(1).multiply(V(1.6, 0.4, 1)).multiplyScalar(outBack(seg(t, w(29) - 0.05, w(29) + 0.25)));
     plate.visible = t >= T.diet0 && t < T.diet1 + 0.2; plate.position.y = lerp(-1.4, 0, outBack(seg(t, w(49), w(50)), 1.3));
-    dietL.position.copy(plate.position).add(V(0.05, 1.55, 0.2)); dietL.material.opacity = pulse(t, w(51), T.diet1, 0.15);
+    
     goalsL.position.set(0, 3.3, GZ - 0.5); goalsL.material.opacity = pulse(t, w(69), T.medi, 0.12); goalsL.scale.set(1.5, 1.125, 1).multiplyScalar(0.3 + 0.7 * outBack(seg(t, w(69), w(69) + 0.35)));
     recL.position.set(0, 2.45, GZ - 0.5); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
   };
@@ -349,3 +347,93 @@ export async function build({ scene, camera, words }) {
 function glowTexLocal() { return canvasTex(64, 64, (g, W, H) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H); }); }
 import { A } from '../../engine/lib.js';
 function A_people(n) { return A.people[n]; }
+
+// ---- organs matching the owner's reference pictures
+// vertex-coloured, noise-displaced meshes; colours/marks painted procedurally
+function vnoise3(x, y, z) {
+  const h = (a, b, c) => { const t = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi, f = k => k * k * (3 - 2 * k);
+  let r = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) r += h(xi + a, yi + b, zi + c) * (a ? f(xf) : 1 - f(xf)) * (b ? f(yf) : 1 - f(yf)) * (c ? f(zf) : 1 - f(zf));
+  return r;
+}
+const fbm = (x, y, z) => vnoise3(x, y, z) * 0.55 + vnoise3(x * 2.1, y * 2.1, z * 2.1) * 0.3 + vnoise3(x * 4.3, y * 4.3, z * 4.3) * 0.15;
+function paintGeo(geo, fn) {   // fn(v, n, col) -> displacement along normal; sets col
+  const p = geo.attributes.position, nrm = geo.attributes.normal, c = new Float32Array(p.count * 3), v = new THREE.Vector3(), n = new THREE.Vector3(), col = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); n.fromBufferAttribute(nrm, i); const d = fn(v, n, col); v.addScaledVector(n, d); p.setXYZ(i, v.x, v.y, v.z); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.computeVertexNormals(); return geo;
+}
+function worley(x, y, z) {   // distance to nearest + second nearest cell point
+  const h = (a, b, c, k) => { const t = Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + k * 19.3) * 43758.5453; return t - Math.floor(t); };
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z); let d1 = 9, d2 = 9;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+    const px = xi + a + h(xi + a, yi + b, zi + c, 1), py = yi + b + h(xi + a, yi + b, zi + c, 2), pz = zi + c + h(xi + a, yi + b, zi + c, 3);
+    const d = Math.hypot(x - px, y - py, z - pz); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return [d1, d2];
+}
+export function heartModel() {   // ref: salmon-pink fatty heart, dark fibrous muscle window, pink aortic arch, thick navy vein, red/blue surface vessels
+  const g = new THREE.Group();
+  const geo = new THREE.SphereGeometry(1, 200, 150), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = (1 - y) / 2;   // k: 0 top, 1 apex
+    const w = 1.0 - 0.62 * Math.pow(k, 1.6); x *= w * 0.95; z *= w * 0.78; y *= 1.2;
+    x += 0.12 * Math.pow(k, 2) - 0.06; if (x < 0) x *= 1 + 0.12 * (1 - k);   // apex a little right, right ventricle bulge on the left
+    p.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const base = new THREE.Color('#cf6f76'), light = new THREE.Color('#e39a9c'), fatLine = new THREE.Color('#b9505a'), musc = new THREE.Color('#7f1d24'), musc2 = new THREE.Color('#a0373d'), navy = new THREE.Color('#2a2f66'), vred = new THREE.Color('#b51f28');
+  paintGeo(geo, (v, n, col) => {
+    const f = fbm(v.x * 2.5, v.y * 2.5, v.z * 2.5);
+    col.copy(base).lerp(light, Math.min(1, f * 1.1));
+    const [c1, c2] = worley(v.x * 5, v.y * 5, v.z * 5), edge = c2 - c1;   // fat cells
+    if (edge < 0.05) col.lerp(fatLine, 0.4 * (1 - edge / 0.05));
+    const ang = Math.atan2(v.y - 0.15, v.x - 0.2), rr = 0.62 + 0.04 * Math.sin(ang * 4) + 0.025 * Math.sin(ang * 9);   // ragged window rim
+    const d = Math.hypot((v.x - 0.2) / 0.9, (v.y - 0.15) / 0.75);
+    const win = v.z > 0.15 && d < rr;
+    if (win) { const st = 0.5 + 0.5 * Math.sin(v.x * 9 + v.y * 70 * 0.25 + v.x * 55 + f * 5); col.copy(musc).lerp(musc2, st * 0.55 + f * 0.2); }
+    const vs = Math.abs(vnoise3(v.x * 2.2 + 4, v.y * 2.2, v.z * 2.2) * 2 - 1), vs2 = Math.abs(vnoise3(v.x * 3.5, v.y * 3.5 + 7, v.z * 3.5) * 2 - 1);
+    if (!win && vs < 0.03) col.copy(navy); else if (!win && vs2 < 0.025) col.copy(vred);
+    return win ? -0.025 : 0.01 * f + (edge < 0.05 ? -0.004 : 0) + (vs < 0.03 ? 0.012 : 0);
+  });
+  g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.9, clearcoatRoughness: 0.18 })));
+  const tube = (pts, r, color, { open = true, r1 = r, rough = 0.4, cc = 1 } = {}) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(a => V(...a))), tg = new THREE.TubeGeometry(c, 80, 1, 28, false), tp = tg.attributes.position;
+    // taper radius along the tube
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < tp.count; i++) { const seg_ = Math.floor(i / 29) / 80, cp = c.getPoint(seg_); tmp.fromBufferAttribute(tp, i).sub(cp).multiplyScalar(lerp(r, r1, seg_)); tp.setXYZ(i, cp.x + tmp.x, cp.y + tmp.y, cp.z + tmp.z); }
+    tg.computeVertexNormals();
+    const C = new THREE.Color(color);
+    paintGeo(tg, (v, n, col) => { const f = fbm(v.x * 5, v.y * 5, v.z * 5); col.copy(C).lerp(new THREE.Color('#ffffff'), f * 0.22).lerp(new THREE.Color('#a83a40'), Math.max(0, 0.35 - f) * 0.5); return 0.004 * f; });
+    g.add(new THREE.Mesh(tg, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rough, clearcoat: cc, clearcoatRoughness: 0.12, side: THREE.DoubleSide })));
+    if (open) { const e = c.getPoint(1), d = c.getTangent(1), ring = new THREE.Mesh(new THREE.CircleGeometry(r1 * 0.8, 24), std('#4a0a10', 0.7)); ring.position.copy(e).addScaledVector(d, -0.012); ring.lookAt(e.clone().sub(d)); g.add(ring); }
+  };
+  tube([[-0.15, 0.75, 0.05], [-0.2, 1.3, 0.12], [0.1, 1.65, 0.1], [0.6, 1.62, 0.05], [0.98, 1.42, 0.08]], 0.21, '#d8838a', { r1: 0.17 });   // aortic arch
+  tube([[0.5, -0.1, 0.72], [0.58, 0.5, 0.66], [0.5, 1.0, 0.5], [0.35, 1.4, 0.3]], 0.085, '#1c2050', { open: false, rough: 0.6, cc: 0.25 });        // navy vein
+  tube([[0.35, 0.85, -0.05], [0.55, 1.2, -0.02], [0.72, 1.25, 0.05]], 0.17, '#d6858b', { r1: 0.14 });                                    // pulmonary trunk
+  tube([[-0.62, 0.8, 0.1], [-0.78, 1.08, 0.1]], 0.16, '#d07f82', { r1: 0.12 });                                                          // atrium
+  tube([[0.75, 0.75, -0.25], [0.95, 0.85, -0.3]], 0.1, '#d98c8f', { r1: 0.08 });
+  return g;
+}
+export function liverModel() {   // ref: big lumpy wedge (tall rounded left lobe, smaller right lobe split by a groove), wet dark red, light speckled nodules
+  const geo = new THREE.SphereGeometry(1, 220, 140), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = (x + 1) / 2;   // 0 = left (big rounded lobe), 1 = right (smaller lobe)
+    const hgt = 0.46 - 0.2 * k * k, th = 0.36 - 0.1 * k;
+    y = y * hgt + 0.06 * (1 - x * x) * (y > 0 ? 1 : 0.2) - (y < 0 ? 0.14 * (1 - k) * (-y) : 0);   // domed top, sagging rounded bottom on the left
+    z *= th; x *= 1.3;
+    p.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const dark = new THREE.Color('#5a1517'), mid = new THREE.Color('#9a3532'), hi = new THREE.Color('#d6948a'), crev = new THREE.Color('#2a0507');
+  paintGeo(geo, (v, n, col) => {
+    const [c1, c2] = worley(v.x * 15, v.y * 15, v.z * 15), nod = 1 - Math.min(1, c1 * 1.5), edge = c2 - c1;   // nodules
+    const fine = fbm(v.x * 25, v.y * 25, v.z * 25), big = fbm(v.x * 3, v.y * 3, v.z * 3);
+    const groove = Math.exp(-Math.pow((v.x - 0.42 + 0.12 * v.y) / 0.035, 2));
+    col.copy(dark).lerp(mid, nod * 0.8 + big * 0.3).lerp(hi, Math.max(0, fine - 0.6) * 2.2 * nod);
+    if (edge < 0.08) col.lerp(crev, 0.6 * (1 - edge / 0.08));
+    col.multiplyScalar(1 - groove * 0.6);
+    return 0.022 * nod + 0.006 * fine - (edge < 0.08 ? 0.006 : 0) - 0.04 * groove;
+  });
+  return new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 }));
+}

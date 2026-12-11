@@ -37,7 +37,7 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
   mgr.setURLModifier(u => /\.(png|jpe?g|tga)$/i.test(u) && !u.startsWith('blob:') && !u.includes('/textures/') ? dir + 'textures/' + decodeURIComponent(u).split(/[\\/]/).pop() : u);
   const fbx = await new FBXLoader(mgr).loadAsync(url);
   // Sketchfab-style Mixamo rigs ("rigHips_00") -> standard names ("mixamorigHips"), tracks of embedded clips too
-  const ren = n => { const m = n.match(/^rig(.+?)_\d+$/); return m ? 'mixamorig' + m[1] : n; };
+  const ren = n => { const m = n.match(/^(?:rig|mixamorig)?([A-Z][A-Za-z0-9]*?)_\d+$/); return m ? 'mixamorig' + m[1] : n; };
   fbx.traverse(o => { if (o.isBone) o.name = ren(o.name); });
   for (const c of fbx.animations) for (const t of c.tracks) { const [n, ...r] = t.name.split('.'); t.name = [ren(n), ...r].join('.'); }
   const texs = [];
@@ -80,9 +80,13 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
   for (const c of fbx.animations) if (c.duration > 1) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); acts['own:' + c.name] = a; }
   const src = A.people[clipsFrom];
   for (const c of src ? src.animations : []) { const a = mixer.clipAction(retarget(onlyRot(c), src.scene, fbx)); a.play(); a.setEffectiveWeight(0); acts[c.name] = a; }
-  const bone = n => fbx.getObjectByName('mixamorig' + n);
+  const skel = {}; fbx.traverse(o => { if (o.isSkinnedMesh) for (const b of o.skeleton.bones) skel[b.name] ??= b; });   // the bones the skin really uses (some rigs repeat names on helper nodes)
+  const twins = {}; fbx.traverse(o => { if (o.isBone || o.name.startsWith('mixamorig')) (twins[o.name] ??= []).push(o); });
+  const bone = n => { const b = skel['mixamorig' + n] || fbx.getObjectByName('mixamorig' + n); if (b) { const T = twins[b.name] || [b]; b.userData.twins = T.filter(x => { for (let a = x.parent; a; a = a.parent) if (T.includes(a)) return false; return true; }); } return b; };   // outermost copies only (nested ones inherit)
   const B = { hips: bone('Hips'), spine1: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm'), foreL: bone('LeftForeArm'), foreR: bone('RightForeArm'), thighL: bone('LeftUpLeg'), thighR: bone('RightUpLeg'), shinL: bone('LeftLeg'), shinR: bone('RightLeg'), footR: bone('RightFoot'), footL: bone('LeftFoot'), head: bone('Head'), top: bone('HeadTop_End'), eyeL: bone('LeftEye'), eyeR: bone('RightEye'), neck: bone('Neck'),
     handR: bone('RightHand'), handL: bone('LeftHand'), spine: bone('Spine2') };
+  const animated = new Set(); for (const a of Object.values(acts)) for (const tr of a.getClip().tracks) { const o = fbx.getObjectByName(tr.name.split('.')[0]); if (o) animated.add(o); }
+  const rest = Object.values(B).filter(Boolean).flatMap(b => (b.userData.twins || [b])).map(x => [x, x.quaternion.clone(), animated.has(x) && /Arm|Hand|Shoulder/.test(x.name)]);   // legs/spine: reset every copy; arms: only the unanimated ones (keeps clip arm swing)   // reset each frame: procedural rotW must not accumulate
   const P = {};   // world anchors, refreshed by pose()
   root.updateMatrixWorld(true);
   const headRest = B.head.getWorldQuaternion(new THREE.Quaternion()).invert();   // bind pose: head upright, facing +z
@@ -91,6 +95,7 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
     root, fbx, mixer, acts, B, P,
     // weights(t) -> {clipName: weight}; extra(t, B) may add procedural bone rotations after the clips
     pose(t, weights, extra) {
+      for (const [b, q, arm] of rest) if (!arm || this.fullReset) b.quaternion.copy(q);   // arms keep the clip swing unless a procedural arm pose needs a clean slate
       const w = weights(t); let tot = 0;
       for (const [n, a] of Object.entries(acts)) { const k = w[n] || 0; a.setEffectiveWeight(k); const d = a.getClip().duration; a.time = d < 0.25 ? 0 : (t * (w._speed?.[n] ?? 1)) % d; tot += k; }   // single-pose clips hold their first frame
       mixer.update(0);
@@ -159,8 +164,11 @@ export function chunks(words, starts) {
 // whatever the clips set. Call parents before children.
 const _pw = new THREE.Quaternion(), _r = new THREE.Quaternion();
 export function rotW(bone, axis, ang) {
-  if (!bone || !ang) return; bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(_pw);
-  _r.setFromAxisAngle(axis, ang); const bw = _pw.clone().multiply(bone.quaternion); bone.quaternion.copy(_pw.invert().multiply(_r.multiply(bw)));
+  if (!bone || !ang) return;
+  for (const b of bone.userData.twins || [bone]) {   // rigs with duplicated bone names: skin may hang off either copy
+    b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(_pw);
+    _r.setFromAxisAngle(axis, ang); const bw = _pw.clone().multiply(b.quaternion); b.quaternion.copy(_pw.invert().multiply(_r.multiply(bw)));
+  }
 }
 
 // soft round glow texture (additive sprites)
