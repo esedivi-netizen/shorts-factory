@@ -305,8 +305,16 @@ export async function build({ scene, camera, renderer, words }) {
   // goal: big-screen replay with PAUSED, 36 slam, PL RECORD, confetti
   const goalsL = sprite(label('36', 512, 384, 300, '#ffd23a'), 12, 9, false);
   const recL = sprite(label('PL RECORD', 1024, 256, 150, '#ffffff'), 1.6, 0.4);
-  const rt = new THREE.WebGLRenderTarget(800, 300, { samples: 2 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const rcam = new THREE.PerspectiveCamera(32, 800 / 300, 0.1, 400); rcam.position.set(7, 2.2, KICK_Z - 1); rcam.lookAt(-1, 1.2, GZ);
+  const repTex = canvasTex(1600, 600, (g, W, Hh) => {   // replay card: the strike, paused
+    const gr = g.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, '#0c1f3d'); gr.addColorStop(1, '#14522b'); g.fillStyle = gr; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = '#2f8a34'; g.fillRect(0, Hh * 0.62, W, Hh * 0.38); g.strokeStyle = '#fff'; g.lineWidth = 10; g.strokeRect(W * 0.55, Hh * 0.28, W * 0.36, Hh * 0.34);
+    g.fillStyle = '#6cc6f0'; g.beginPath(); g.ellipse(W * 0.3, Hh * 0.5, 40, 120, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(W * 0.7, Hh * 0.36, 22, 0, 7); g.fill();
+    g.setLineDash([24, 18]); g.lineWidth = 8; g.beginPath(); g.moveTo(W * 0.36, Hh * 0.7); g.quadraticCurveTo(W * 0.55, Hh * 0.15, W * 0.69, Hh * 0.35); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, W, Hh); g.font = '900 150px Nunito'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('❚❚ PAUSED', W / 2, Hh * 0.6);
+    g.font = '900 60px Nunito'; g.fillStyle = '#ffd23a'; g.fillText('REPLAY', W / 2, Hh * 0.2);
+  });
+
+  
   const pausedL = sprite(canvasTex(800, 300, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '900 90px Nunito'; g.textAlign = 'center'; g.fillText('PAUSED', W / 2, 190); g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.arc(W / 2, 250, 34, 0, 7); g.stroke(); g.fillRect(W / 2 - 14, 232, 9, 36); g.fillRect(W / 2 + 5, 232, 9, 36); }), 14, 5.25, true);
   pausedL.position.set(0, 30, PL / 2 + 29.5);
   const confN = 500, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.18, 0.1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), confN); scene.add(conf);
@@ -321,7 +329,7 @@ export async function build({ scene, camera, renderer, words }) {
   const shots = [
     // 0:00 intro
     { t: 0, a: 'ball', p0: [0.12, 0.04, 0.55], p1: [0.16, 0.1, 0.72], l: [0, 0, 0], fov: 30 },
-    { t: w(2), a: 'head', p0: [0.1, 0.14, 0.95], p1: [0.08, 0.13, 0.75], l: [0, 0.1, 0], fov: 28, fly: 0.35 },
+    { t: w(2), a: 'root', p0: [0.35, 1.65, 1.8], p1: [0.3, 1.68, 1.5], l: [0, 1.55, 0], fov: 30, fly: 0.35 },
     { t: w(3), a: 'root', p0: [5, 6, 8], p1: [4.2, 5.0, 6.8], l: [0, 0.8, 0], fov: 40, fly: 0.35 },
     { t: w(6), a: 'root', p0: [0.9, 0.12, 1.4], p1: [-0.6, 0.14, 1.5], l: [0, 0.95, 0], fov: 62, cut: true },
     { t: w(9), a: 'root', p0: [-1.8, 1.1, 1.3], p1: [-1.7, 1.1, -1.1], l: [0, 1.0, 0], fov: 40, fly: F },
@@ -353,7 +361,7 @@ export async function build({ scene, camera, renderer, words }) {
     { t: w(65), a: 'root', p0: [1.6, 0.35, 2.2], p1: [1.5, 0.33, 2.0], l: [0, 0.6, 0.5], fov: 45, fly: F },
     { t: T.kick, a: 'ball', p0: [0.35, 0.15, -0.9], l: [0, 0, 1.5], fov: 50, cut: true, shake: 0.03 },
     { t: T.kick + 0.42, a: 'world', p0: [-2.4, 1.7, GZ + 2.7], p1: [-2.4, 1.7, GZ + 2.5], l: [-2.0, 1.4, GZ - 6], fov: 52, cut: true, shake: 0.05 },
-    { t: T.kick + 0.95, a: 'world', p0: [0, 25, 56], p1: [0, 28, 66], l: [0, 30, PL / 2 + 30], l1: [0, 32, PL / 2 + 30], fov: 42, fly: F },
+    { t: T.kick + 0.95, a: 'world', p0: [0, 24, 46], p1: [0, 26, 54], l: [0, 30, PL / 2 + 30], l1: [0, 32, PL / 2 + 30], fov: 42, fly: F },
     { t: w(72), a: 'root', p0: [2.5, 6, 4.5], p1: [2.8, 2.2, 4.8], l: [0, 1.0, 0], fov: 40, fly: 0.35 },
     // 0:27 meditation
     { t: T.medi, a: 'root', p0: [3.5, 3.2, 6.0], p1: [3.1, 2.7, 5.3], l: [0, 0.8, 0], fov: 38, cut: true },
@@ -433,13 +441,10 @@ export async function build({ scene, camera, renderer, words }) {
     xLiver.position.copy(P.chest).add(V(-0.05, -0.2, 0.06)); xLiver.scale.setScalar(0.06); xLiver.visible = xr > 0;
     nutrG.position.copy(P.chest); nutr.update(t);
     // goal: replay on the big screen (frozen first, then live), 36 slam, confetti
-    const rep = t >= T.kick + 0.95 && t < w(72);
-    if (rep) {
-      if (!replayFrozen || t > T.kick + 1.45) { const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, rcam); renderer.setRenderTarget(prevRT); replayFrozen = true; }
-      bigScreen.material[4].emissiveMap = rt.texture;
-    } else bigScreen.material[4].emissiveMap = scr;
+    const rep = t >= T.kick + 0.95 && t < T.kick + 1.45;
+    bigScreen.material[4].emissiveMap = rep ? repTex : scr;
     bigScreen.material[4].needsUpdate = true;
-    pausedL.material.opacity = t > T.kick + 0.95 && t < T.kick + 1.45 ? 1 : 0;
+    pausedL.material.opacity = 0;
     const g36 = t - (T.kick + 1.45);
     goalsL.position.set(0, 31, PL / 2 + 27); goalsL.material.opacity = g36 > 0 && t < T.medi ? 1 : 0; goalsL.scale.set(12, 9, 1).multiplyScalar(0.2 + 0.8 * outBack(seg(g36, 0, 0.3), 2.2));
     recL.position.copy(P.root).add(V(0, 2.5, 0)); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
@@ -448,7 +453,7 @@ export async function build({ scene, camera, renderer, words }) {
     halo.position.copy(MEDI).add(V(0, 1.0, -0.6)); halo.material.opacity = 0.55 * calm; motes.update(t);
   };
 
-  const flashes2 = [{ t: T.burst, dur: 0.18, a: 0.4 }, { t: T.kick, dur: 0.15, a: 0.6 }, { t: T.kick + 0.75, dur: 0.2, a: 0.55 }, { t: T.kick + 1.45, dur: 0.2, a: 0.5, color: '#ffd23a' }];
+  const flashes2 = [{ t: T.burst, dur: 0.18, a: 0.4 }, { t: T.kick, dur: 0.15, a: 0.6 }, { t: T.kick + 0.75, dur: 0.2, a: 0.55 }, { t: T.kick + 1.45, dur: 0.2, a: 0.5, color: '255,210,58' }];
   const sfx = [];
   for (const s of shots.slice(1)) sfx.push({ t: s.t - 0.06, s: s.cut ? 'thud' : 'swish', g: s.cut ? 0.12 : 0.16 });
   sfx.push({ t: T.burst, s: 'thud', g: 0.6 }, { t: T.lift, s: 'blow', g: 0.25 }, { t: T.dim0, s: 'riser', g: 0.2 },
