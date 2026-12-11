@@ -2,6 +2,16 @@
 
 Narration, facts and timing are unchanged. Every timestamp below is the measured start of a word in the final voice-over (30.8 s), so cuts land on the word.
 
+**What Video 2 (the orangutan short, 53 s) actually does: checked at 1 frame per second**
+- **New framing about every 0.9 s.** About 58 framings in 53 s. Most are flights or whip-pans with heavy motion blur, not clean cuts.
+- **Hero object owns the frame.** The red ball fills 40–70 % of the frame repeatedly: ECU with a **glowing yellow outline ring** when it's introduced ("the 300-pound primate"), then as a huge out-of-focus **foreground object** with the subject sharp behind it.
+- **Camera chases the object across space.** The ball is thrown towards the lens, the camera follows its arc over the barrier and lands on the person it hits.
+- **Highlight overlays on the thing the narrator names.** The barriers glow yellow on "had proper barriers", and the sign gets an insert close-up on "and rules".
+- **X-ray cutaway on an injury.** The hip goes skeletal on "breaking her hip".
+- **"PAUSED" freeze-frame on a screen inside the scene.** The story replays on a TV in the courtroom and the camera pushes into it.
+- **Cutaway world.** A separate location (the courtroom) is reached by whip-pan, then returns.
+- **Scale contrast.** Extreme close-ups are always within 1–2 s of a wide environmental shot (crowd, whole enclosure).
+
 **House rules for the whole film**
 - Nothing holds still. Every shot has at least one of these: a push-in (8–15 % per second), an orbit, a dolly or a handheld drift. The longest hold is 2.0 s.
 - Shots are joined by **whip-flights**: 0.25–0.4 s camera flights with heavy motion blur. Hard cuts are kept for 4 punctuation beats only, marked **CUT**.
@@ -14,7 +24,7 @@ Narration, facts and timing are unchanged. Every timestamp below is the measured
 
 [0:00.0 – 0:05.0]  INTRO: "This is Erling Haaland, and he scores more than almost anyone alive."
 Camera Keyframes:
-- 0:00.0 → ECU on the ball at the top of a juggle, filling 60 % of the frame, sharp against a fully blurred stadium (85 mm).
+- 0:00.0 → ECU on the ball at the top of a juggle, filling 60 % of the frame, sharp against a fully blurred stadium (85 mm). A **glowing yellow outline ring** pulses around the ball for 0.5 s (Video 2's hero-object treatment).
 - 0:00.0–0:00.6 → camera **tilts down with the ball** as it falls onto his thigh, sees the thigh contact, then follows it back up past his chest.
 - 0:00.64 ("Erling") → the ball rises out of the top of frame and the camera **keeps rising** into an ECU of his face looking up at it: eyes and brow only, slow push.
 - 0:01.19 ("Haaland") → **whip-flight back and up** (0.35 s) to a high 3/4 wide at 24 mm: Haaland small at centre, the floodlit pitch and the ESE SPORT FILMS centre-circle logo around him, crowd flashes popping.
@@ -55,6 +65,7 @@ Staging & Notes: the ball is at his feet, so the camera keeps it in the lower th
 Camera Keyframes:
 - 0:12.94 ("meaning") → **high top-down drone shot**, 35 mm, 25 m up: Haaland in sky blue cutting diagonally across the stripes, two grey defenders converging.
 - 0:13.26 ("defenders") → the drone **dives** (fast push-down plus forward) towards the pack.
+- 0:13.82 ("can't") → **yellow highlight** washes over the two defenders for 0.4 s (Video 2's "proper barriers" overlay).
 - 0:14.40 ("out-jump") → **CUT** to a low angle under a header: Haaland and a defender rise for an aerial ball and Haaland gets clearly higher. The camera rises with them, a slow 0.4 s hang at the peak.
 - 0:15.38 ("out-run") → camera **behind Haaland's shoulder**, chasing. He accelerates away, the defenders fall back past the edges of the frame, and the camera speeds up and passes the defenders too.
 - 0:15.82 ("him") → ends on a back shot of the "HAALAND 10" shirt pulling away into the open pitch, with the goal in the distance.
@@ -71,6 +82,7 @@ Camera Keyframes:
 - 0:18.36 ("He said") → **CUT** to an ECU on the silver cloche, then the cloche lifts off on "eats" (0:18.84) and steam pours out.
 - 0:19.02 ("cow heart") → **macro orbit** (85 mm, shallow depth of field) around the heart: 120° in 1 s, rim light catching the wet clearcoat, the heart giving **one slow beat** (scale pulse 1.0 → 1.06 → 1.0), the aorta in silhouette.
 - 0:19.96 ("liver") → **rack focus** from the heart to the liver behind it, then slide along the liver's lumpy surface (macro dolly, left to right).
+- 0:20.3 ("for") → **X-ray cutaway** (Video 2's hip shot): whip-flight to Haaland's torso, his shirt turns translucent blue, and a glowing heart and liver light up inside him, pulsing as the nutrients arrive.
 - 0:20.56 ("extra nutrients") → **fast pull-out** to a wide: Haaland behind the plate, flexing his arms (a fist pulls up), with green "nutrient" particles drifting from the organs into him. The spotlight snaps back to full stadium light.
 
 Staging & Notes: this beat is a reveal, so it gets theatre lighting, a burst-up plinth, a cloche lift and macro lenses. The organs take up 50–70 % of the frame in the close-ups.
@@ -85,7 +97,8 @@ Camera Keyframes:
 - 0:23.53 ("League") → a low 3/4 front shot of the wind-up at 24 mm: the plant foot hits the grass, his kicking leg goes back, the camera stops dead.
 - 0:24.52 ("scored") → **STRIKE**: a 3-frame impact push, shake and white flash. Then a **ball-cam** chase: the camera launches with the ball (the ball sharp in the frame centre, the pitch streaking past) for 0.5 s.
 - 0:25.0 → **CUT** to inside the goal looking out: the ball rips into the net towards the lens, the net bulges into the camera, and the camera snaps back.
-- 0:25.61 ("goals") → a **tilt up** from the net to the sky: the stadium screen and the "36" fill the sky with a slam-in and confetti bursts from the roof. The crowd stands with phone flashes.
+- 0:25.3 → **in-stadium replay**: whip-pan to the giant screen showing the strike frozen with a **"PAUSED"** icon (Video 2's courtroom TV). The camera pushes into the screen, the replay unpauses and the net ripples.
+- 0:25.61 ("goals") → a **tilt up** from the screen to the sky: the stadium screen and the "36" fill the sky with a slam-in and confetti bursts from the roof. The crowd stands with phone flashes.
 - 0:26.51 ("a new record") → a fast crane-down from the screen to Haaland running toward the corner flag, arms out, with the "PL RECORD" banner sweeping across the LED ring.
 
 Staging & Notes: the ball is the subject from 21.7 to 25.6 (ball-cam, net-cam). The stadium becomes active here: crowd wave, flashes, confetti, LED takeover.
@@ -94,7 +107,7 @@ Staging & Notes: the ball is the subject from 21.7 to 25.6 (ball-cam, net-cam). 
 
 [0:27.4 – 0:30.8]  MEDITATION (VISUAL PEAK #2): "And after every goal, he sits down and meditates."
 Camera Keyframes:
-- 0:27.37 ("And after") → wide **high angle** from behind the corner flag: Haaland slowing to a stop, the crowd roaring behind (crowd at full bounce).
+- 0:27.37 ("And after") → **foreground-object framing**: the match ball huge and soft in the lower-left foreground, Haaland sharp behind it in a wide **high angle** from behind the corner flag: Haaland slowing to a stop, the crowd roaring behind (crowd at full bounce).
 - 0:28.17 ("goal") → camera **drops fast** to grass level in front of him (crane-down 0.4 s).
 - 0:28.78 ("sits down") → he **lowers into the cross-legged pose** (blend from standing to seated over 0.5 s). The camera matches his descent so his eyes stay on the same line of the frame.
 - 0:29.38 ("and") → **sound and light drop**: the crowd cuts to silence (audio duck), the stadium lights fade to a deep blue, and a soft halo of light blooms behind him. Floating dust motes hang in the air.
