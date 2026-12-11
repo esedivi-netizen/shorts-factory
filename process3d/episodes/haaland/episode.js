@@ -253,16 +253,20 @@ export async function build({ scene, camera, renderer, words }) {
   const defs = []; let ghost = null, ghostMx = null;
   const greyMat = () => new THREE.MeshStandardMaterial({ color: '#8c96a6', roughness: 0.55, metalness: 0.1, emissive: '#ffd23a', emissiveIntensity: 0 });
   if (xb) {
-    for (const [x, dz, sp] of [[-1.3, 9, 5.2], [1.6, 13, 5.0]]) {
-      const d = SkeletonUtils.clone(xb.scene), mat = greyMat(); d.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = mat; } });
-      scene.add(d); const mx = new THREE.AnimationMixer(d); mx.clipAction(xb.animations.find(c => c.name === 'run')).play();
-      defs.push({ d, mx, x, z0: RUN1_Z0 + dz, sp, mat });
-    }
     ghost = SkeletonUtils.clone(xb.scene); const gm = new THREE.MeshStandardMaterial({ color: '#c9d3e2', roughness: 0.4, transparent: true, opacity: 0, depthWrite: false });
     ghost.traverse(o => { if (o.isMesh) o.material = gm; }); ghost.userData.mat = gm;
     const bb = new THREE.Box3().setFromObject(ghost); ghost.scale.setScalar(1.75 / (bb.max.y - bb.min.y)); scene.add(ghost);
     ghostMx = new THREE.AnimationMixer(ghost); ghostMx.clipAction(xb.animations.find(c => c.name === 'idle')).play();
   }
+
+  // real players (Mixamo human, recoloured kits): two red-and-white defenders + a goalkeeper
+  const kit = (p, top, bottom) => { let topMat = null; p.fbx.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+    if (o.name === 'Tops') { m.map = null; m.color.set(top); m.emissive = new THREE.Color('#ffd23a'); m.emissiveIntensity = 0; m.needsUpdate = true; topMat = m; }
+    if (o.name === 'Bottoms') { m.map = null; m.color.set(bottom); m.needsUpdate = true; } } }); p.topMat = topMat; scene.add(p.root); return p; };
+  for (const [x, dz, sp] of [[-1.3, 9, 5.2], [1.6, 13, 5.0]]) defs.push({ p: kit(await loadPerson('/ph/people/Remy.fbx', { height: 1.88 }), '#d41f2b', '#f4f4f4'), x, z0: RUN1_Z0 + dz, sp });
+  const keeper = kit(await loadPerson('/ph/people/Remy.fbx', { height: 1.92 }), '#2fdc6a', '#1b1b1b');
+  const DIVE = T.kick + 0.12;
+  const keeperExtra = (t, B) => { const k = smooth(seg(t, DIVE, DIVE + 0.35)); if (!k) return; const F_ = V(0, 0, -1); rotW(B.armL, F_, -2.4 * k); rotW(B.armR, F_, 2.4 * k); rotW(B.thighR, F_, 0.5 * k); };
 
   // ======================= overlays & props
   const label = (txt, w_ = 1024, h_ = 256, size = 150, color = '#fff') => canvasTex(w_, h_, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.font = `900 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = size * 0.12; g.strokeStyle = 'rgba(10,20,40,.9)'; g.strokeText(txt, W / 2, Hh / 2); g.fillStyle = color; g.fillText(txt, W / 2, Hh / 2); });
@@ -286,7 +290,7 @@ export async function build({ scene, camera, renderer, words }) {
   const liver = liverModel(); liver.scale.setScalar(0.13); liver.position.set(0.16, 1.3, 0.02); liver.rotation.set(0, -0.15, 0); plate.add(liver);
   const cloche = mesh(new THREE.SphereGeometry(0.34, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), std('#e6e9ee', 0.12, 1), [0, 1.22, 0], [0, 0, 0], plate);
   mesh(new THREE.SphereGeometry(0.035, 16, 12), std('#e6e9ee', 0.12, 1), [0, 0.35, 0], [0, 0, 0], cloche);
-  const clocheSteam = steam(scene, [PLATE.x, 1.45, PLATE.z], T.lift, T.lift + 1.2, { n: 22, seed: 5, rise: 0.7, size: 0.35, color: '#ffffff', spread: 0.25, life: 1.1 });
+  const clocheSteam = steam(scene, [PLATE.x, 1.45, PLATE.z], T.lift, T.lift + 1.2, { n: 12, seed: 5, rise: 0.6, size: 0.14, color: '#ffffff', spread: 0.2, life: 1.0 });
   // turf chunks thrown up by the plinth
   const turf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), std('#3d7a2f', 0.9), 26); scene.add(turf);
   const turfV = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283 + R() * 0.3, s = 1.2 + R() * 2; return [Math.cos(a) * s, 2.5 + R() * 2.5, Math.sin(a) * s, R() * 9]; });
@@ -317,7 +321,7 @@ export async function build({ scene, camera, renderer, words }) {
   const shots = [
     // 0:00 intro
     { t: 0, a: 'ball', p0: [0.12, 0.04, 0.55], p1: [0.16, 0.1, 0.72], l: [0, 0, 0], fov: 30 },
-    { t: w(2), a: 'head', p0: [0.05, 0.02, 0.48], p1: [0.04, 0.0, 0.36], l: [0, 0.03, 0], fov: 28, fly: 0.35 },
+    { t: w(2), a: 'head', p0: [0.05, 0.14, 0.55], p1: [0.04, 0.13, 0.42], l: [0, 0.12, 0], fov: 28, fly: 0.35 },
     { t: w(3), a: 'root', p0: [5, 6, 8], p1: [4.2, 5.0, 6.8], l: [0, 0.8, 0], fov: 40, fly: 0.35 },
     { t: w(6), a: 'root', p0: [0.9, 0.12, 1.4], p1: [-0.6, 0.14, 1.5], l: [0, 0.95, 0], fov: 62, cut: true },
     { t: w(9), a: 'root', p0: [-1.8, 1.1, 1.3], p1: [-1.7, 1.1, -1.1], l: [0, 1.0, 0], fov: 40, fly: F },
@@ -338,9 +342,9 @@ export async function build({ scene, camera, renderer, words }) {
     // 0:16 diet
     { t: T.diet0, a: 'root', p0: [0.6, 1.6, 2.8], p1: [0.3, 1.62, 1.6], l: [0, 1.55, 0], fov: 34, cut: true },
     { t: T.burst, a: 'plate', p0: [0.7, 0.45, 1.8], p1: [0.6, 0.05, 1.5], l: [0, -0.1, 0], fov: 40, fly: F },
-    { t: w(46), a: 'plate', p0: [0.25, 0.14, 0.62], p1: [0.2, 0.12, 0.5], l: [0, 0.06, 0], fov: 32, cut: true },
-    { t: w(50), a: 'heart', p0: [0.38, 0.05, 0.25], p1: [-0.12, 0.08, 0.42], l: [0, 0, 0], fov: 30, fly: F },
-    { t: w(53), a: 'liver', p0: [-0.25, 0.1, 0.3], p1: [0.15, 0.07, 0.32], l: [0, 0, 0], fov: 30, fly: F },
+    { t: w(46), a: 'plate', p0: [0.4, 0.2, 0.95], p1: [0.32, 0.18, 0.8], l: [0, 0.06, 0], fov: 32, cut: true },
+    { t: w(50), a: 'heart', p0: [0.6, 0.1, 0.5], p1: [-0.2, 0.12, 0.7], l: [0, 0, 0], fov: 32, fly: F },
+    { t: w(53), a: 'liver', p0: [-0.4, 0.15, 0.5], p1: [0.2, 0.12, 0.55], l: [0, 0, 0], fov: 32, fly: F },
     { t: T.xray0, a: 'chest', p0: [0.12, 0.05, 0.95], p1: [0.05, 0.0, 0.62], l: [0, -0.06, 0], fov: 34, fly: 0.25 },
     { t: T.xray1, a: 'root', p0: [1.0, 1.4, 2.6], p1: [2.2, 2.0, 5.0], l: [0, 1.2, 0], fov: 40, fly: 0.25 },
     // 0:21 record
@@ -381,7 +385,7 @@ export async function build({ scene, camera, renderer, words }) {
     const L = (1 - 0.82 * dim) * (1 - 0.55 * calm);
     key.intensity = base.key * L; rim.intensity = base.rim * (1 - 0.6 * dim); hemi.intensity = base.hemi * (1 - 0.7 * dim) * (1 - 0.3 * calm);
     hemi.color.set('#a9c8ff').lerp(new THREE.Color('#4f7dff'), calm);
-    spot.intensity = 260 * dim; crowdMat.color.setScalar(1 - 0.7 * dim - 0.45 * calm);
+    spot.intensity = 45 * dim; crowdMat.color.setScalar(1 - 0.7 * dim - 0.45 * calm);
     ledMat.emissiveIntensity = 1.6 * (1 - 0.7 * dim) * (1 - 0.4 * calm) + 2.5 * pulse(t, END - 0.6, END + 1, 0.15);
     // net bulge
     { const a = t - T.kick - 0.75, k = a > 0 ? Math.exp(-a * 3) * Math.sin(Math.min(a * 9, Math.PI / 2 + a * 14)) : 0; const p = netGeo.attributes.position;
@@ -390,8 +394,15 @@ export async function build({ scene, camera, renderer, words }) {
     const hl = pulse(t, w(35) - 0.05, w(35) + 0.55, 0.12);
     defs.forEach((d, i) => {
       const z = d.z0 + Math.max(0, tw(t) - T.run0) * d.sp, j = t - T.jump, y = i === 0 && j > 0 && j < 0.8 ? 0.35 * Math.sin(Math.PI * j / 0.8) : 0;
-      d.d.position.set(d.x, y, z); d.mx.setTime(tw(t) * 1.1); d.d.visible = t >= T.run0 && t < T.run1; d.mat.emissiveIntensity = 1.4 * hl;
+      d.p.root.visible = t >= T.run0 && t < T.run1;
+      if (d.p.root.visible) { d.p.root.position.set(d.x, y, z); d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1, _speed: { run: 1.4 } }), (tt, B) => { if (y > 0) { rotW(B.armL, Z, 1.0); rotW(B.armR, Z, -1.0); } }); }
+      if (d.p.topMat) d.p.topMat.emissiveIntensity = 1.2 * hl;
     });
+    // keeper: set on his line, dives to his right (our left) for the top corner
+    keeper.root.visible = t >= T.run2 && t < T.medi;
+    if (keeper.root.visible) { const k = smooth(seg(t, DIVE, DIVE + 0.45)), air = Math.sin(Math.PI * clamp((t - DIVE) / 0.7)) * (t > DIVE ? 1 : 0);
+      keeper.root.position.set(lerp(0, -1.9, k), 0.75 * air + 0.25 * k, GZ - 0.7); keeper.root.rotation.set(0, Math.PI, -1.25 * k);
+      keeper.pose(t, () => ({ idle: 1 }), keeperExtra); }
     if (ghost) { const a = pulse(t, w(19), T.run0, 0.25); ghost.visible = a > 0.01; ghost.userData.mat.opacity = 0.55 * a; ghost.position.set(P.root.x, 0, P.root.z - 0.6); ghostMx.setTime(t);
       avgLbl.position.set(P.root.x, 1.95, P.root.z - 0.6); avgLbl.material.opacity = a; }
     // crowd bounce, flashes, LED
@@ -430,7 +441,7 @@ export async function build({ scene, camera, renderer, words }) {
     bigScreen.material[4].needsUpdate = true;
     pausedL.material.opacity = t > T.kick + 0.95 && t < T.kick + 1.45 ? 1 : 0;
     const g36 = t - (T.kick + 1.45);
-    goalsL.position.set(0, 39, PL / 2 + 28); goalsL.material.opacity = g36 > 0 && t < T.medi ? 1 : 0; goalsL.scale.set(12, 9, 1).multiplyScalar(0.2 + 0.8 * outBack(seg(g36, 0, 0.3), 2.2));
+    goalsL.position.set(0, 31, PL / 2 + 27); goalsL.material.opacity = g36 > 0 && t < T.medi ? 1 : 0; goalsL.scale.set(12, 9, 1).multiplyScalar(0.2 + 0.8 * outBack(seg(g36, 0, 0.3), 2.2));
     recL.position.copy(P.root).add(V(0, 2.5, 0)); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
     { const a = t - (T.kick + 1.0); conf.visible = a > 0 && t < T.calm + 0.5; if (conf.visible) confD.forEach((d, i) => { m4.compose(V(d[0] + Math.sin(a * 2 + d[3]) * 0.6, d[1] - a * d[4], d[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(a * 5 + d[3], a * 3, d[3])), V(1, 1, 1)); conf.setMatrixAt(i, m4); }); conf.instanceMatrix.needsUpdate = true; }
     // meditation halo + motes
