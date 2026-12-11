@@ -288,7 +288,7 @@ export async function build({ scene, camera, renderer, words }) {
   mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.2, 32), std('#9aa0a8', 0.3, 0.9), [0, 0.6, 0], [0, 0, 0], plate);
   const heart = heartModel(); heart.scale.setScalar(0.13); heart.position.set(-0.13, 1.38, 0); heart.rotation.set(0, 0.15, -0.1); plate.add(heart);
   const liver = liverModel(); liver.scale.setScalar(0.13); liver.position.set(0.16, 1.3, 0.02); liver.rotation.set(0, -0.15, 0); plate.add(liver);
-  const cloche = mesh(new THREE.SphereGeometry(0.34, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), std('#e6e9ee', 0.12, 1), [0, 1.22, 0], [0, 0, 0], plate);
+  const cloche = mesh(new THREE.SphereGeometry(0.34, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), std('#aeb4bd', 0.28, 1), [0, 1.22, 0], [0, 0, 0], plate);
   mesh(new THREE.SphereGeometry(0.035, 16, 12), std('#e6e9ee', 0.12, 1), [0, 0.35, 0], [0, 0, 0], cloche);
   const clocheSteam = steam(scene, [PLATE.x, 1.45, PLATE.z], T.lift, T.lift + 1.2, { n: 12, seed: 5, rise: 0.6, size: 0.14, color: '#ffffff', spread: 0.2, life: 1.0 });
   // turf chunks thrown up by the plinth
@@ -321,7 +321,7 @@ export async function build({ scene, camera, renderer, words }) {
   const shots = [
     // 0:00 intro
     { t: 0, a: 'ball', p0: [0.12, 0.04, 0.55], p1: [0.16, 0.1, 0.72], l: [0, 0, 0], fov: 30 },
-    { t: w(2), a: 'head', p0: [0.05, 0.14, 0.55], p1: [0.04, 0.13, 0.42], l: [0, 0.12, 0], fov: 28, fly: 0.35 },
+    { t: w(2), a: 'head', p0: [0.1, 0.14, 0.95], p1: [0.08, 0.13, 0.75], l: [0, 0.1, 0], fov: 28, fly: 0.35 },
     { t: w(3), a: 'root', p0: [5, 6, 8], p1: [4.2, 5.0, 6.8], l: [0, 0.8, 0], fov: 40, fly: 0.35 },
     { t: w(6), a: 'root', p0: [0.9, 0.12, 1.4], p1: [-0.6, 0.14, 1.5], l: [0, 0.95, 0], fov: 62, cut: true },
     { t: w(9), a: 'root', p0: [-1.8, 1.1, 1.3], p1: [-1.7, 1.1, -1.1], l: [0, 1.0, 0], fov: 40, fly: F },
@@ -435,7 +435,7 @@ export async function build({ scene, camera, renderer, words }) {
     // goal: replay on the big screen (frozen first, then live), 36 slam, confetti
     const rep = t >= T.kick + 0.95 && t < w(72);
     if (rep) {
-      if (!replayFrozen || t > T.kick + 1.45) { renderer.setRenderTarget(rt); renderer.render(scene, rcam); renderer.setRenderTarget(null); replayFrozen = true; }
+      if (!replayFrozen || t > T.kick + 1.45) { const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, rcam); renderer.setRenderTarget(prevRT); replayFrozen = true; }
       bigScreen.material[4].emissiveMap = rt.texture;
     } else bigScreen.material[4].emissiveMap = scr;
     bigScreen.material[4].needsUpdate = true;
