@@ -1,7 +1,7 @@
 // "Why Haaland scores so many goals" - photoreal 3D football explainer, Zack D-style format, own brand ESE SPORT FILMS.
 // Night stadium under floodlights, the rigged Haaland model (built-in keepy-uppy clip + retargeted Mixamo run +
 // procedural kick and meditation pose), grey mannequin defenders, a goal with a bulging net.
-import { THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, pulse, rng, std, mesh, group, rbox, canvasTex } from '../../engine/lib.js';
+import { THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, pulse, rng, std, mesh, group, rbox, canvasTex, steam } from '../../engine/lib.js';
 import { loadPerson, shotCam, chunks, glow, rotW, ik2 } from '../../engine/zd.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -38,7 +38,7 @@ function ballTex() {   // our own match ball: white with cyan/navy swirl panels
   });
 }
 
-export async function build({ scene, camera, words }) {
+export async function build({ scene, camera, renderer, words }) {
   const w = i => words[i].s, we = i => words[i].e;
   const END = we(words.length - 1) + 0.5;
   const R = rng(11);
@@ -46,7 +46,7 @@ export async function build({ scene, camera, words }) {
   // ======================= stadium at night
   scene.background = new THREE.Color('#081428');
   scene.fog = new THREE.Fog('#0b1a33', 60, 190);
-  scene.add(new THREE.HemisphereLight('#a9c8ff', '#1d3a1a', 0.55));
+  const hemi = new THREE.HemisphereLight('#a9c8ff', '#1d3a1a', 0.55); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff4e2', 3.2); key.position.set(-14, 26, -10); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 80 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
   scene.add(key, key.target);
@@ -137,7 +137,7 @@ export async function build({ scene, camera, words }) {
     const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#0b3d7a'); gr.addColorStop(1, '#1da9e0'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     drawLogo(g, 230, 300, 190, { accent: '#ffd23a' });
   });
-  mesh(new THREE.BoxGeometry(32, 12, 0.6), [std('#111'), std('#111'), std('#111'), std('#111'), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: scr, emissiveIntensity: 1.2 }), std('#111')], [0, 30, PL / 2 + 30], [0, Math.PI, 0], scene);
+  const bigScreen = mesh(new THREE.BoxGeometry(32, 12, 0.6), [std('#111'), std('#111'), std('#111'), std('#111'), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: scr, emissiveIntensity: 1.2 }), std('#111')], [0, 30, PL / 2 + 30], [0, Math.PI, 0], scene);
 
   // goal at +z end (he attacks +z)
   const GZ = PL / 2 - 1, goal = group(scene, [0, 0, GZ]);
@@ -152,7 +152,6 @@ export async function build({ scene, camera, words }) {
   mesh(new THREE.PlaneGeometry(7.3, 1.85), netMat, [0, 2.42, 0.9], [Math.PI / 2 + 0.05, 0, 0], goal);
 
   // ======================= Haaland
-  console.log('set built');
   const H = await loadPerson('/ph/people/haaland/haaland.fbx', { height: 1.94, clipsFrom: 'Xbot', tpose: true });
   scene.add(H.root);
   const own = Object.keys(H.acts).find(k => k.startsWith('own:'));
@@ -162,40 +161,44 @@ export async function build({ scene, camera, words }) {
   const ball = mesh(new THREE.SphereGeometry(0.11, 40, 24), std('#ffffff', 0.45, 0, { map: ballTex() }), [0, 0.11, 0], [0, 0, 0], scene);
   ball.castShadow = true;
 
-  // timeline (word indices, see words.json)
+  // timeline (word indices, see words.json) -- visual direction v2 (haaland-visual-direction.md)
   const T = {
-    juggle1: w(11) + 0.6,        // keepy-uppy until "Well,"
-    run0: w(21), run1: we(40) + 0.2,   // first run: "tall, but he's been clocked ... out-run him."
-    diet0: w(41), diet1: w(57),
-    run2: w(57), kick: w(68) + 0.15, // run-up from "You see", strike on "scored"
-    medi: w(74) - 0.05,
+    juggle1: w(12) + 0.4,               // keepy-uppy until "Well,"
+    run0: w(22), run1: we(40) + 0.2,    // launches on "but" ... "out-run him."
+    slow0: w(29) - 0.05,                // speed-ramp on "36"
+    jump: w(36) - 0.15,                 // aerial duel on "out-jump"
+    diet0: w(41), dim0: w(43), burst: w(45), lift: w(49), xray0: w(54), xray1: w(56) + 0.28, diet1: w(57),
+    run2: w(57), kick: w(68) + 0.15,
+    medi: w(74) - 0.05, sit: w(79), calm: w(81),
   };
-  const RUN1_SPEED = 7.2, RUN1_Z0 = -40, RUN2_Z0 = 22, KICK_Z = 34.5;
-
-  const runPhase = t => t * 1.45;   // Xbot run cycle speed-up to match 7 m/s strides
+  const RUN1_SPEED = 7.2, RUN1_Z0 = -40, RUN2_Z0 = 22, KICK_Z = 34.5, MEDI = V(6, 0, 43);
+  // speed-ramp: 0.5 s at quarter speed for the run only
+  const tw = t => (t < T.slow0 || t >= T.run1) ? t : t - 0.75 * Math.min(t - T.slow0, 0.5);
+  const runPhase = t => t * 1.45;
+  const celeb = t => t >= T.kick + 0.8 && t < T.medi;
   const weights = t => {
     const W = { _speed: { run: 1.45 } };
     if (t < T.juggle1) { W[own] = 1; return W; }
     if (t >= T.run0 && t < T.run1) { W.run = 1; return W; }
-    if (t >= T.run2 && t < T.kick - 0.55) { W.run = 1 - smooth(seg(t, T.kick - 0.9, T.kick - 0.55)) * 0.0; return W; }
+    if (t >= T.run2 && t < T.kick - 0.55) { W.run = 1; return W; }
+    if (celeb(t)) { W.run = 1; return W; }
     W.idle = 1; return W;
   };
-  // where his root is (world) at time t
   const rootAt = t => {
-    if (t < T.juggle1) return V(0, 0, 0);
     if (t < T.run0) return V(0, 0, 0);
-    if (t < T.run1) return V(0, 0, RUN1_Z0 + (t - T.run0) * RUN1_SPEED);
+    if (t < T.run1) { const j = t - T.jump, y = j > 0 && j < 0.8 ? 0.6 * Math.sin(Math.PI * j / 0.8) : 0; return V(0, y, RUN1_Z0 + (tw(t) - T.run0) * RUN1_SPEED); }
     if (t < T.run2) return V(-6, 0, 10);
     if (t < T.kick) { const k = (t - T.run2) / (T.kick - T.run2); return V(0.3, 0, lerp(RUN2_Z0, KICK_Z, k)); }
-    if (t < T.medi) return V(0.3, 0, KICK_Z + 0.4 * outCubic(seg(t, T.kick, T.kick + 0.6)));
-    return V(1.5, 0, 40);
+    if (t < T.kick + 0.8) return V(0.3, 0, KICK_Z + 0.4 * outCubic(seg(t, T.kick, T.kick + 0.6)));
+    if (t < T.medi) { const k = smooth(seg(t, T.kick + 0.8, T.medi - 0.1)); return V(0.3, 0, KICK_Z + 0.4).lerp(MEDI, k); }
+    return MEDI.clone();
   };
-  // procedural kick (right foot), relative to the idle pose: wind-up -> strike -> follow-through
+  const yawAt = t => celeb(t) ? Math.atan2(MEDI.x - 0.3, MEDI.z - KICK_Z - 0.4) : 0;
   const kickPose = (t, B) => {
     const a = t - T.kick;
-    if (a < -0.55 || a > 1.4) return;
+    if (a < -0.55 || a > 0.8) return;
     const wind = smooth(seg(a, -0.55, -0.12)) * (1 - smooth(seg(a, -0.12, 0.0)));
-    const strike = smooth(seg(a, -0.12, 0.05)), back = 1 - smooth(seg(a, 0.6, 1.4));
+    const strike = smooth(seg(a, -0.12, 0.05)), back = 1 - smooth(seg(a, 0.4, 0.8));
     const thigh = (0.75 * wind - 1.25 * strike) * back, shin = (1.6 * wind + 0.05 * strike) * back;
     rotW(B.hips, Y, (-0.35 * wind + 0.25 * strike) * back);
     rotW(B.spine1, X, (-0.15 * wind + 0.12 * strike) * back);
@@ -204,144 +207,246 @@ export async function build({ scene, camera, words }) {
     rotW(B.armL, Z, 0.9 * (wind + strike) * back); rotW(B.armR, Z, -0.6 * (wind + strike) * back);
     rotW(B.armL, X, -0.5 * strike * back);
   };
-  // meditation celebration: cross-legged on the grass, palms up on the knees, chin up, eyes to the sky
-  const mediPose = (t, B) => {   // IK: knees out, shins crossed, hands resting on the knees (mudra), back tall, chin lifted
-    if (t < T.medi) return;
-    const o = H.root.position, at = (x, y, z) => V(o.x + x, o.y + y, o.z + z), hipY = 0.2 - o.y;   // y measured from the ground
-    const g = (x, y, z) => at(x, y - o.y + 0 * hipY, z);   // ground-relative point
-    ik2(B.thighL, B.shinL, B.footL, g(-0.16, 0.08, 0.34), V(1, 0.05, 0.25));
-    ik2(B.thighR, B.shinR, B.footR, g(0.16, 0.08, 0.42), V(-1, 0.05, 0.25));
-    rotW(B.spine1, X, -0.06); rotW(B.neck, X, -0.12); rotW(B.head, X, -0.22);
-    const br = 0.006 * Math.sin(t * 1.6);   // slow breathing
-    rotW(B.spine, X, br);
-    const kL = B.shinL.getWorldPosition(V(0, 0, 0)), kR = B.shinR.getWorldPosition(V(0, 0, 0));
-    ik2(B.armL, B.foreL, B.handL, kL.clone().add(V(-0.03, 0.09, 0.02)), V(0.6, -0.2, -0.7));
-    ik2(B.armR, B.foreR, B.handR, kR.clone().add(V(0.03, 0.09, 0.02)), V(-0.6, -0.2, -0.7));
+  const jumpPose = (t, B) => {   // header: knees tuck, arms up for balance
+    const j = t - T.jump; if (j < 0 || j > 0.8) return; const k = Math.sin(Math.PI * j / 0.8);
+    rotW(B.thighL, X, -0.6 * k); rotW(B.shinL, X, 1.0 * k); rotW(B.armL, Z, 1.2 * k); rotW(B.armR, Z, -1.2 * k); rotW(B.head, X, -0.35 * k);
   };
-  const extra = (t, B) => { kickPose(t, B); mediPose(t, B); };
+  const sitK = t => smooth(seg(t, T.sit, T.sit + 0.55));
+  const mediPose = (t, B) => {   // stand -> cross-legged (IK), hands to the knees, chin up
+    const k = sitK(t); if (k <= 0) return; const kk = Math.sqrt(k);
+    const o = H.root.position, g = (x, y, z) => V(o.x + x, y, o.z + z);
+    const tgt = (b, p) => b.getWorldPosition(V(0, 0, 0)).lerp(p, kk);
+    ik2(B.thighL, B.shinL, B.footL, tgt(B.footL, g(-0.16, 0.08, 0.34)), V(1, 0.05, 0.25));
+    ik2(B.thighR, B.shinR, B.footR, tgt(B.footR, g(0.16, 0.08, 0.42)), V(-1, 0.05, 0.25));
+    rotW(B.spine1, X, -0.06 * k); rotW(B.neck, X, -0.12 * k); rotW(B.head, X, -0.22 * k);
+    rotW(B.spine, X, 0.006 * Math.sin(t * 1.6) * k);
+    const kL = B.shinL.getWorldPosition(V(0, 0, 0)), kR = B.shinR.getWorldPosition(V(0, 0, 0));
+    ik2(B.armL, B.foreL, B.handL, tgt(B.handL, kL.clone().add(V(-0.03, 0.09, 0.02))), V(0.6, -0.2, -0.7));
+    ik2(B.armR, B.foreR, B.handR, tgt(B.handR, kR.clone().add(V(0.03, 0.09, 0.02))), V(-0.6, -0.2, -0.7));
+  };
+  const extra = (t, B) => { kickPose(t, B); jumpPose(t, B); mediPose(t, B); };
   const pose = t => {
-    H.root.position.copy(rootAt(t)); H.fullReset = t >= T.medi;
-    const P = H.pose(t, weights, extra);
-    if (t >= T.medi) { const hy = H.B.hips.getWorldPosition(V(0, 0, 0)).y; H.root.position.y += 0.2 - hy; H.root.updateMatrixWorld(true); H.pose(t, weights, extra); }
+    H.root.position.copy(rootAt(t)); H.root.rotation.y = yawAt(t); H.fullReset = sitK(t) > 0;
+    const P = H.pose(tw(t), weights, extra);
+    const k = sitK(t);
+    if (k > 0) { const hy = H.B.hips.getWorldPosition(V(0, 0, 0)).y; H.root.position.y += k * (0.2 - hy); H.root.updateMatrixWorld(true); H.pose(t, weights, extra); }
     P.root = H.root.position.clone(); P.root.y = 0; P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
     return P;
   };
-  pose(0); console.log('posed');
+  pose(0);
 
-  // ball path
   const ballAt = (t, P) => {
-    if (t >= T.run0 && t < T.run1) { const z = P.root.z + 0.75 + 0.12 * Math.abs(Math.sin(runPhase(t) * Math.PI)); return [V(0.15, 0.11, z), (t - T.run0) * RUN1_SPEED / 0.11]; }
+    if (t >= T.run0 && t < T.run1) { const z = P.root.z + 0.75 + 0.12 * Math.abs(Math.sin(runPhase(tw(t)) * Math.PI)); return [V(0.15, 0.11, z), (tw(t) - T.run0) * RUN1_SPEED / 0.11]; }
     if (t >= T.run2 && t < T.kick) { const z = rootAt(t).z + 0.85 - 0.5 * smooth(seg(t, T.kick - 0.6, T.kick)); return [V(0.25, 0.11, z), t * 40]; }
-    if (t >= T.kick && t < T.medi) {   // shot into the top corner
+    if (t >= T.kick && t < T.medi) {
       const k = clamp((t - T.kick) / 0.75), s = V(0.25, 0.11, KICK_Z + 0.65), e = V(-2.6, 2.0, GZ + 0.9);
       const p = s.clone().lerp(e, outCubic(k)); p.y += Math.sin(k * Math.PI) * 0.6;
       if (t > T.kick + 0.75) { const a = t - T.kick - 0.75; p.copy(e).add(V(0.2 * a, -Math.min(1.9, 3 * a * a), 0.3 * Math.min(a, 0.3))); p.y = Math.max(0.11, p.y); }
       return [p, t * 60];
     }
+    if (t >= T.medi) return [MEDI.clone().add(V(3.0, 0.11, 4.6)), 0.4];   // foreground ball for the meditation wide
     return [V(1.2, -1, 40.5), 0];
   };
 
-  // defenders: two grey mannequins (Xbot) left behind during the first run
+  // grey mannequins: two defenders (passed during the run) + an "average man" for the height comparison
   const xb = A_people('Xbot');
-  const defs = [];
-  if (xb) for (const [x, dz] of [[-1.6, 9], [1.9, 16]]) {
-    const d = SkeletonUtils.clone(xb.scene); d.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = std('#8c96a6', 0.55, 0.1); } });
-    d.scale.setScalar(1.0); scene.add(d);
-    const mx = new THREE.AnimationMixer(d), run = mx.clipAction(xb.animations.find(c => c.name === 'run')); run.play();
-    defs.push({ d, mx, x, z0: RUN1_Z0 + dz });
+  const defs = []; let ghost = null, ghostMx = null;
+  const greyMat = () => new THREE.MeshStandardMaterial({ color: '#8c96a6', roughness: 0.55, metalness: 0.1, emissive: '#ffd23a', emissiveIntensity: 0 });
+  if (xb) {
+    for (const [x, dz, sp] of [[-1.3, 9, 5.2], [1.6, 13, 5.0]]) {
+      const d = SkeletonUtils.clone(xb.scene), mat = greyMat(); d.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = mat; } });
+      scene.add(d); const mx = new THREE.AnimationMixer(d); mx.clipAction(xb.animations.find(c => c.name === 'run')).play();
+      defs.push({ d, mx, x, z0: RUN1_Z0 + dz, sp, mat });
+    }
+    ghost = SkeletonUtils.clone(xb.scene); const gm = new THREE.MeshStandardMaterial({ color: '#c9d3e2', roughness: 0.4, transparent: true, opacity: 0, depthWrite: false });
+    ghost.traverse(o => { if (o.isMesh) o.material = gm; }); ghost.userData.mat = gm;
+    const bb = new THREE.Box3().setFromObject(ghost); ghost.scale.setScalar(1.75 / (bb.max.y - bb.min.y)); scene.add(ghost);
+    ghostMx = new THREE.AnimationMixer(ghost); ghostMx.clipAction(xb.animations.find(c => c.name === 'idle')).play();
   }
 
-  // ======================= overlays in 3D: height line, speed readout, plate, 36 counter
+  // ======================= overlays & props
   const label = (txt, w_ = 1024, h_ = 256, size = 150, color = '#fff') => canvasTex(w_, h_, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.font = `900 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = size * 0.12; g.strokeStyle = 'rgba(10,20,40,.9)'; g.strokeText(txt, W / 2, Hh / 2); g.fillStyle = color; g.fillText(txt, W / 2, Hh / 2); });
-  const sprite = (tex, sx, sy) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, opacity: 0 })); s.scale.set(sx, sy, 1); s.renderOrder = 10; scene.add(s); return s; };
-  // height bar beside him
+  const sprite = (tex, sx, sy, dt = false) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: dt, opacity: 0 })); s.scale.set(sx, sy, 1); s.renderOrder = 10; scene.add(s); return s; };
+  // hero ring around the ball (Video 2's glowing outline)
+  const ringTex = canvasTex(256, 256, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.shadowColor = '#ffd23a'; g.shadowBlur = 24; g.strokeStyle = '#ffe36a'; g.lineWidth = 14; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.stroke(); });
+  const ring = sprite(ringTex, 0.34, 0.34); ring.material.blending = THREE.AdditiveBlending;
+  // height bar
   const hBarMat = new THREE.MeshBasicMaterial({ color: '#29d3ff', transparent: true, opacity: 0 });
   const hBar = mesh(new THREE.BoxGeometry(0.03, 1, 0.03), hBarMat, [0, 0, 0], [0, 0, 0], scene);
-  const hCap = mesh(new THREE.BoxGeometry(0.3, 0.025, 0.025), hBarMat, [0, 0, 0], [0, 0, 0], scene);
+  const hCap = mesh(new THREE.BoxGeometry(0.03, 0.025, 0.3), hBarMat, [0, 0, 0], [0, 0, 0], scene);
   const hLbl = sprite(label('1.95 m', 1024, 256, 170, '#29d3ff'), 0.9, 0.225);
+  const avgLbl = sprite(label('AVERAGE 1.75 m', 1400, 256, 120, '#c9d3e2'), 0.8, 0.146);
   const spLbl = sprite(label('36 KM/H', 1024, 256, 170, '#ffd23a'), 1.6, 0.4);
-  // plate with a cow heart and liver
-  const plate = group(scene, [-5.2, 0, 10.6]); plate.visible = false;
-  mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.03, 48), std('#bfc3c9', 0.35, 0.4), [0, 1.2, 0], [0, 0, 0], plate);
-  mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.2, 12), std('#c9ccd2', 0.3, 0.8), [0, 0.6, 0], [0, 0, 0], plate);   // stand
-  const organ = (color, sx, sy, sz, pos, seed) => {
-    const g = new THREE.IcosahedronGeometry(1, 24), p = g.attributes.position, RR = rng(seed);
-    const ph = [RR() * 6, RR() * 6, RR() * 6];
-    for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); const n = 1 + 0.06 * Math.sin(v.x * 5 + ph[0]) * Math.sin(v.y * 4 + ph[1]) + 0.04 * Math.sin(v.z * 7 + ph[2]); v.multiplyScalar(n); p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz); }
-    g.computeVertexNormals();
-    return mesh(g, new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3 }), pos, [0, 0, 0], plate);
-  };
+  // plinth + plate + cloche, heart & liver
+  const PLATE = V(-5.35, 0, 10.75);
+  const plate = group(scene, [PLATE.x, 0, PLATE.z]); plate.visible = false;
+  mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.04, 48), std('#c8ccd2', 0.25, 0.85), [0, 1.2, 0], [0, 0, 0], plate);
+  mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.2, 32), std('#9aa0a8', 0.3, 0.9), [0, 0.6, 0], [0, 0, 0], plate);
   const heart = heartModel(); heart.scale.setScalar(0.13); heart.position.set(-0.13, 1.38, 0); heart.rotation.set(0, 0.15, -0.1); plate.add(heart);
   const liver = liverModel(); liver.scale.setScalar(0.13); liver.position.set(0.16, 1.3, 0.02); liver.rotation.set(0, -0.15, 0); plate.add(liver);
-  const goalsL = sprite(label('36', 512, 384, 300, '#ffd23a'), 1.5, 1.125);
+  const cloche = mesh(new THREE.SphereGeometry(0.34, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), std('#e6e9ee', 0.12, 1), [0, 1.22, 0], [0, 0, 0], plate);
+  mesh(new THREE.SphereGeometry(0.035, 16, 12), std('#e6e9ee', 0.12, 1), [0, 0.35, 0], [0, 0, 0], cloche);
+  const clocheSteam = steam(scene, [PLATE.x, 1.45, PLATE.z], T.lift, T.lift + 1.2, { n: 22, seed: 5, rise: 0.7, size: 0.35, color: '#ffffff', spread: 0.25, life: 1.1 });
+  // turf chunks thrown up by the plinth
+  const turf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), std('#3d7a2f', 0.9), 26); scene.add(turf);
+  const turfV = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283 + R() * 0.3, s = 1.2 + R() * 2; return [Math.cos(a) * s, 2.5 + R() * 2.5, Math.sin(a) * s, R() * 9]; });
+  // x-ray: glowing organ clones inside his chest
+  const glowify = (o, c) => { o.traverse(m => { if (m.isMesh) m.material = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false }); }); o.renderOrder = 12; return o; };
+  const xHeart = glowify(heart.clone(), '#ff4d6d'), xLiver = glowify(liver.clone(), '#ff8a3d'); scene.add(xHeart, xLiver);
+  const xMats = []; xHeart.traverse(m => m.isMesh && xMats.push(m.material)); xLiver.traverse(m => m.isMesh && xMats.push(m.material));
+  const bodyMats = []; H.fbx.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => bodyMats.push([m, m.color.clone()])); });
+  const nutrG = new THREE.Group(); scene.add(nutrG); const nutr = steam(nutrG, [0, 0, 0], T.xray1 - 0.2, T.diet1, { n: 18, seed: 8, rise: 0.6, size: 0.06, color: '#7dff9a', spread: 0.6, life: 0.8 });
+  // spotlight for the reveal
+  const spot = new THREE.SpotLight('#fff1d6', 0, 30, 0.35, 0.6, 1.2); spot.position.set(-6, 9, 11); spot.target.position.set(-5.6, 1, 10.5); spot.castShadow = true; scene.add(spot, spot.target);
+  // goal: big-screen replay with PAUSED, 36 slam, PL RECORD, confetti
+  const goalsL = sprite(label('36', 512, 384, 300, '#ffd23a'), 12, 9, false);
   const recL = sprite(label('PL RECORD', 1024, 256, 150, '#ffffff'), 1.6, 0.4);
+  const rt = new THREE.WebGLRenderTarget(800, 300, { samples: 2 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const rcam = new THREE.PerspectiveCamera(32, 800 / 300, 0.1, 400); rcam.position.set(7, 2.2, KICK_Z - 1); rcam.lookAt(-1, 1.2, GZ);
+  const pausedL = sprite(canvasTex(800, 300, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '900 90px Nunito'; g.textAlign = 'center'; g.fillText('PAUSED', W / 2, 190); g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.arc(W / 2, 250, 34, 0, 7); g.stroke(); g.fillRect(W / 2 - 14, 232, 9, 36); g.fillRect(W / 2 + 5, 232, 9, 36); }), 14, 5.25, true);
+  pausedL.position.set(0, 30, PL / 2 + 29.5);
+  const confN = 500, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.18, 0.1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), confN); scene.add(conf);
+  const confD = Array.from({ length: confN }, () => [-16 + R() * 32, 18 + R() * 22, 30 + R() * 45, R() * 6.28, 2.2 + R() * 1.6]);
+  for (let i = 0; i < confN; i++) conf.setColorAt(i, col.set(['#6cc6f0', '#ffd23a', '#ffffff', '#29d3ff'][i % 4]));
+  // meditation: halo + dust motes
+  const halo = glow('#8fd8ff', 3.2, scene); halo.material.opacity = 0;
+  const motes = steam(scene, [MEDI.x, 0.9, MEDI.z], T.calm, END, { n: 40, seed: 12, rise: 0.25, size: 0.025, color: '#dff4ff', spread: 2.2, life: 3 });
 
-  // ======================= camera shot list (seconds; Zack D flights between framings)
+  // ======================= camera (visual direction v2: a new framing every ~0.9 s, whip-flights, 5 hard cuts)
+  const F = 0.3;
   const shots = [
-    { t: 0, a: 'ball', p0: [0.35, 0.2, 1.1], p1: [0.4, 0.5, 2.0], l: [0, 0.2, 0], fov: 32 },
-    { t: w(2), a: 'head', p0: [0.25, 0.05, 1.3], p1: [0.18, 0.02, 1.05], l: [0, -0.05, 0], fov: 30, fly: 0.55 },
-    { t: w(5), a: 'root', p0: [1.4, 1.0, 3.6], p1: [1.2, 0.95, 3.1], l: [0, 0.95, 0], fov: 38 },
-    { t: w(12), a: 'root', p0: [-0.2, 0.25, 2.6], p1: [-0.15, 0.3, 2.3], l: [0, 1.4, 0], fov: 42, fly: 0.5 },           // low angle "his body"
-    { t: w(17), a: 'root', p0: [1.6, 0.4, 2.2], p1: [1.4, 0.5, 2.0], l: [0, 1.1, 0], fov: 40 },                         // height bar
-    { t: w(22), a: 'root', p0: [3.2, 0.9, 1.5], l: [0, 0.9, 0.6], fov: 40, fly: 0.5 },                                  // tracking beside the run
-    { t: w(28), a: 'root', p0: [2.2, 0.5, 3.5], p1: [1.8, 0.45, 3.0], l: [0, 0.9, 0], fov: 34 },                        // front low, speed label
-    { t: w(33), a: 'root', p0: [0.6, 2.4, -5.5], p1: [0.8, 2.2, -4.5], l: [0, 1.0, 3], fov: 40 },                       // from behind: defenders passed
-    { t: w(41), a: 'root', p0: [1.8, 1.5, 2.6], p1: [1.5, 1.45, 2.2], l: [-0.4, 1.25, 0.3], fov: 36, cut: true },       // diet
-    { t: w(50), a: 'plate', p0: [0.6, 0.35, 1.4], p1: [0.5, 0.3, 1.15], l: [0, 0, 0], fov: 34, fly: 0.5 },
-    { t: w(57), a: 'root', p0: [2.4, 1.2, 4.2], p1: [2.0, 1.0, 3.2], l: [0, 1.0, 0], fov: 38, cut: true },            // run-up
-    { t: T.kick - 0.55, a: 'root', p0: [1.4, 0.8, -2.8], p1: [1.2, 0.75, -2.4], l: [0, 0.75, 0.9], fov: 42, fly: 0.35 }, // strike, low behind
-    { t: T.kick + 0.35, a: 'world', p0: [-1.5, 1.6, GZ - 6], p1: [-1.8, 1.7, GZ - 5], l: [-2.3, 1.6, GZ], fov: 40, fly: 0.3 },   // ball hits the net
-    { t: w(70) + 0.2, a: 'world', p0: [0.5, 1.6, GZ - 8], p1: [0.4, 1.7, GZ - 7], l: [0, 1.6, GZ], fov: 44, fly: 0.4 },          // 36 counter
-    { t: T.medi, a: 'root', p0: [1.5, 0.75, 3.6], p1: [0.7, 0.8, 2.9], l: [0, 0.5, 0], fov: 36, cut: true },                // meditation
+    // 0:00 intro
+    { t: 0, a: 'ball', p0: [0.12, 0.04, 0.55], p1: [0.16, 0.1, 0.72], l: [0, 0, 0], fov: 30 },
+    { t: w(2), a: 'head', p0: [0.05, 0.02, 0.48], p1: [0.04, 0.0, 0.36], l: [0, 0.03, 0], fov: 28, fly: 0.35 },
+    { t: w(3), a: 'root', p0: [5, 6, 8], p1: [4.2, 5.0, 6.8], l: [0, 0.8, 0], fov: 40, fly: 0.35 },
+    { t: w(6), a: 'root', p0: [0.9, 0.12, 1.4], p1: [-0.6, 0.14, 1.5], l: [0, 0.95, 0], fov: 62, cut: true },
+    { t: w(9), a: 'root', p0: [-1.8, 1.1, 1.3], p1: [-1.7, 1.1, -1.1], l: [0, 1.0, 0], fov: 40, fly: F },
+    { t: w(11), a: 'head', p0: [0.45, 0.1, 1.25], p1: [0.2, 0.05, 0.7], l: [0, 0, 0], fov: 32, fly: F },
+    // 0:05 body + height
+    { t: w(12), a: 'root', p0: [0.25, 0.06, 0.75], p1: [0.2, 1.45, 0.62], l: [0, 1.6, 0], l1: [0, 2.3, 0], fov: 70, fly: F },
+    { t: w(18), a: 'root', p0: [4.2, 0.6, -0.05], p1: [4.0, 1.5, -0.05], l: [0, 0.9, -0.05], l1: [0, 1.6, -0.05], fov: 38, cut: true },
+    { t: w(21), a: 'root', p0: [4.4, 1.0, -0.05], p1: [6.0, 1.0, -0.05], l: [0, 0.95, -0.05], fov: 38, roll: 4, fly: F },
+    // 0:09 speed
+    { t: w(22), a: 'root', p0: [2.4, 0.9, 0.2], p1: [2.4, 0.9, 0.6], l: [0, 0.9, 0.8], fov: 45, fly: F },
+    { t: w(26), a: 'root', p0: [1.4, 0.15, 0.4], p1: [1.4, 0.15, 0.9], l: [0, 0.3, 0.5], fov: 55, fly: 0.25 },
+    { t: w(29), a: 'root', p0: [0.5, 0.35, 3.6], p1: [0.3, 0.45, 1.4], l: [0, 1.0, 0], fov: 42, fly: F },
+    { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
+    // 0:13 defenders
+    { t: w(33), a: 'root', p0: [3, 25, -4], p1: [1.5, 8, -6], l: [0, 0, 4], fov: 40, fly: 0.35 },
+    { t: w(36), a: 'root', p0: [1.2, 0.3, 1.8], p1: [1.1, 0.55, 1.6], l: [0, 1.9, 0], fov: 52, cut: true },
+    { t: w(39), a: 'root', p0: [0.6, 1.6, -1.6], p1: [0.5, 1.5, -2.6], l: [0, 1.3, 3], fov: 40, fly: F },
+    // 0:16 diet
+    { t: T.diet0, a: 'root', p0: [0.6, 1.6, 2.8], p1: [0.3, 1.62, 1.6], l: [0, 1.55, 0], fov: 34, cut: true },
+    { t: T.burst, a: 'plate', p0: [0.7, 0.45, 1.8], p1: [0.6, 0.05, 1.5], l: [0, -0.1, 0], fov: 40, fly: F },
+    { t: w(46), a: 'plate', p0: [0.25, 0.14, 0.62], p1: [0.2, 0.12, 0.5], l: [0, 0.06, 0], fov: 32, cut: true },
+    { t: w(50), a: 'heart', p0: [0.38, 0.05, 0.25], p1: [-0.12, 0.08, 0.42], l: [0, 0, 0], fov: 30, fly: F },
+    { t: w(53), a: 'liver', p0: [-0.25, 0.1, 0.3], p1: [0.15, 0.07, 0.32], l: [0, 0, 0], fov: 30, fly: F },
+    { t: T.xray0, a: 'chest', p0: [0.12, 0.05, 0.95], p1: [0.05, 0.0, 0.62], l: [0, -0.06, 0], fov: 34, fly: 0.25 },
+    { t: T.xray1, a: 'root', p0: [1.0, 1.4, 2.6], p1: [2.2, 2.0, 5.0], l: [0, 1.2, 0], fov: 40, fly: 0.25 },
+    // 0:21 record
+    { t: T.run2, a: 'world', p0: [1.2, 0.2, 31.5], p1: [1.0, 0.25, 32.2], l: [0.2, 0.5, 26], l1: [0.2, 0.7, 29.5], fov: 40, cut: true },
+    { t: w(63), a: 'root', p0: [-2.2, 0.6, 0.8], p1: [-1.2, 0.6, -2.0], l: [0, 0.7, 1.5], fov: 38, fly: 0.35 },
+    { t: w(65), a: 'root', p0: [1.6, 0.35, 2.2], p1: [1.5, 0.33, 2.0], l: [0, 0.6, 0.5], fov: 45, fly: F },
+    { t: T.kick, a: 'ball', p0: [0.35, 0.15, -0.9], l: [0, 0, 1.5], fov: 50, cut: true, shake: 0.03 },
+    { t: T.kick + 0.42, a: 'world', p0: [-2.4, 1.7, GZ + 2.7], p1: [-2.4, 1.7, GZ + 2.5], l: [-2.0, 1.4, GZ - 6], fov: 52, cut: true, shake: 0.05 },
+    { t: T.kick + 0.95, a: 'world', p0: [0, 25, 56], p1: [0, 28, 66], l: [0, 30, PL / 2 + 30], l1: [0, 32, PL / 2 + 30], fov: 42, fly: F },
+    { t: w(72), a: 'root', p0: [2.5, 6, 4.5], p1: [2.8, 2.2, 4.8], l: [0, 1.0, 0], fov: 40, fly: 0.35 },
+    // 0:27 meditation
+    { t: T.medi, a: 'root', p0: [3.5, 3.2, 6.0], p1: [3.1, 2.7, 5.3], l: [0, 0.8, 0], fov: 38, cut: true },
+    { t: w(77), a: 'root', p0: [0.8, 1.5, 3.0], p1: [0.6, 0.75, 2.6], l: [0, 1.4, 0], l1: [0, 0.65, 0], fov: 38, fly: 0.4 },
+    { t: T.calm, a: 'root', p0: [1.2, 0.85, 2.7], p1: [-0.5, 0.85, 2.3], l: [0, 0.65, 0], fov: 34, fly: 0.5 },
   ];
   let lastP = null;
   const anchors = t => {
     const P = pose(t);
     const [bp] = ballAt(t, P); P.ball = t < T.juggle1 && builtinBall ? builtinBall.getWorldPosition(V(0, 0, 0)) : bp;
-    P.plate = plate.position.clone().add(V(0, 1.3, 0)); lastP = P; return P;
+    P.plate = V(PLATE.x, 1.3, PLATE.z); P.heart = heart.getWorldPosition(V(0, 0, 0)); P.liver = liver.getWorldPosition(V(0, 0, 0));
+    lastP = P; return P;
   };
   const cam = shotCam(shots, anchors, END);
 
-  // words -> 1-3 word chunks, breaking at punctuation
   const starts = [0]; let n = 0;
   for (let i = 1; i < words.length; i++) { n++; if (/[.,]$/.test(words[i - 1].w) || n >= 3 || (n >= 2 && words[i].s - words[i - 1].e > 0.25)) { starts.push(i); n = 0; } }
 
+  const base = { key: key.intensity, rim: rim.intensity, hemi: hemi.intensity };
+  let replayFrozen = false;
   const update = t => {
     const P = lastP && lastP._t === t ? lastP : anchors(t); P._t = t;
-    // built-in ball only while juggling
     if (builtinBall) builtinBall.visible = t < T.juggle1;
     const [bp, spin] = ballAt(t, P); ball.position.copy(bp); ball.rotation.x = spin; ball.visible = t >= T.juggle1;
-    // shadows follow him
+    ring.position.copy(P.ball); ring.material.opacity = 0.9 * pulse(t, 0, 0.75, 0.12); ring.scale.setScalar(0.34 * (1 + 0.08 * Math.sin(t * 18)));
     key.target.position.copy(P.root); key.position.copy(P.root).add(V(-14, 26, -10)); key.target.updateMatrixWorld();
-    // net bulge where the ball hits
+    // lighting: stage dim for the diet reveal, blue calm for the meditation
+    const dim = pulse(t, T.dim0, T.xray1 + 0.1, 0.35), calm = smooth(seg(t, T.calm, T.calm + 0.7));
+    const L = (1 - 0.82 * dim) * (1 - 0.55 * calm);
+    key.intensity = base.key * L; rim.intensity = base.rim * (1 - 0.6 * dim); hemi.intensity = base.hemi * (1 - 0.7 * dim) * (1 - 0.3 * calm);
+    hemi.color.set('#a9c8ff').lerp(new THREE.Color('#4f7dff'), calm);
+    spot.intensity = 260 * dim; crowdMat.color.setScalar(1 - 0.7 * dim - 0.45 * calm);
+    ledMat.emissiveIntensity = 1.6 * (1 - 0.7 * dim) * (1 - 0.4 * calm) + 2.5 * pulse(t, END - 0.6, END + 1, 0.15);
+    // net bulge
     { const a = t - T.kick - 0.75, k = a > 0 ? Math.exp(-a * 3) * Math.sin(Math.min(a * 9, Math.PI / 2 + a * 14)) : 0; const p = netGeo.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = netBase[i * 3], y = netBase[i * 3 + 1], d2 = (x + 2.6) ** 2 + (y - 0.8) ** 2; p.setZ(i, netBase[i * 3 + 2] + 0.7 * k * Math.exp(-d2 / 1.2)); } p.needsUpdate = true; }
-    // defenders
-    for (const d of defs) { const z = d.z0 + Math.max(0, t - T.run0) * 5.2; d.d.position.set(d.x, 0, z); d.mx.setTime(t * 1.1); d.d.visible = t >= T.run0 && t < T.run1; }
-    // crowd bounce (more after the goal)
-    const hype = 0.05 + 0.25 * pulse(t, T.kick + 0.7, T.medi + 3, 0.3);
+    // defenders (+ yellow highlight on "can't", defender 1 jumps for the header)
+    const hl = pulse(t, w(35) - 0.05, w(35) + 0.55, 0.12);
+    defs.forEach((d, i) => {
+      const z = d.z0 + Math.max(0, tw(t) - T.run0) * d.sp, j = t - T.jump, y = i === 0 && j > 0 && j < 0.8 ? 0.35 * Math.sin(Math.PI * j / 0.8) : 0;
+      d.d.position.set(d.x, y, z); d.mx.setTime(tw(t) * 1.1); d.d.visible = t >= T.run0 && t < T.run1; d.mat.emissiveIntensity = 1.4 * hl;
+    });
+    if (ghost) { const a = pulse(t, w(19), T.run0, 0.25); ghost.visible = a > 0.01; ghost.userData.mat.opacity = 0.55 * a; ghost.position.set(P.root.x, 0, P.root.z - 0.6); ghostMx.setTime(t);
+      avgLbl.position.set(P.root.x, 1.95, P.root.z - 0.6); avgLbl.material.opacity = a; }
+    // crowd bounce, flashes, LED
+    const hype = 0.05 + 0.25 * pulse(t, T.kick + 0.7, T.calm, 0.3);
     crowdBase.forEach((b, i) => { m4.compose(V(b.p.x, b.p.y + Math.max(0, Math.sin(t * b.sp + b.ph)) * hype, b.p.z), b.q, V(1, 1, 1)); crowd.setMatrixAt(i, m4); });
     crowd.instanceMatrix.needsUpdate = true;
-    for (const f of flashes) { const x = (t * 1.7 + f.userData.ph) % 3.1; f.material.opacity = x < 0.08 ? 1 - x / 0.08 : 0; }
+    const fl = t > T.kick + 0.7 && t < T.calm ? 3 : 1;
+    for (const f of flashes) { const x = (t * 1.7 * fl + f.userData.ph) % 3.1; f.material.opacity = x < 0.08 ? (1 - x / 0.08) * (1 - dim) * (1 - calm) : 0; }
     drawLED(t);
-    // height bar (words 17..22)
-    const hb = pulse(t, w(18) - 0.2, T.run0, 0.2), grow = smooth(seg(t, w(18), w(20)));
-    hBarMat.opacity = hb * 0.95; hBar.scale.y = Math.max(0.001, 1.95 * grow); hBar.position.set(P.root.x - 0.55, 0.975 * grow, P.root.z); hCap.position.set(P.root.x - 0.55, 1.95 * grow, P.root.z);
-    hLbl.position.set(P.root.x - 0.6, 1.95 * grow + 0.2, P.root.z); hLbl.material.opacity = hb * smooth(seg(t, w(19), w(19) + 0.2));
-    spLbl.position.set(P.root.x - 0.1, 2.35, P.root.z + 0.3); spLbl.material.opacity = pulse(t, w(29) - 0.05, w(33), 0.15); spLbl.scale.setScalar(1).multiply(V(1.6, 0.4, 1)).multiplyScalar(outBack(seg(t, w(29) - 0.05, w(29) + 0.25)));
-    plate.visible = t >= T.diet0 && t < T.diet1 + 0.2; plate.position.y = lerp(-1.4, 0, outBack(seg(t, w(49), w(50)), 1.3));
-    
-    goalsL.position.set(0, 3.3, GZ - 0.5); goalsL.material.opacity = pulse(t, w(69), T.medi, 0.12); goalsL.scale.set(1.5, 1.125, 1).multiplyScalar(0.3 + 0.7 * outBack(seg(t, w(69), w(69) + 0.35)));
-    recL.position.set(0, 2.45, GZ - 0.5); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
+    // height bar + labels
+    const hb = pulse(t, w(18) - 0.1, T.run0, 0.2), grow = outCubic(seg(t, w(18), w(19) + 0.25));
+    hBarMat.opacity = hb * 0.95; hBar.scale.y = Math.max(0.001, 1.95 * grow); hBar.position.set(P.root.x, 0.975 * grow, P.root.z + 0.5); hCap.position.set(P.root.x, 1.95 * grow, P.root.z + 0.5);
+    hLbl.position.set(P.root.x, 1.95 * grow + 0.2, P.root.z + 0.5); hLbl.material.opacity = hb * smooth(seg(t, w(19), w(19) + 0.2));
+    spLbl.position.set(P.root.x - 0.1, 2.35, P.root.z + 0.3); spLbl.material.opacity = pulse(t, w(29) - 0.05, w(33), 0.15); spLbl.scale.set(1.6, 0.4, 1).multiplyScalar(outBack(seg(t, w(29) - 0.05, w(29) + 0.25)));
+    // diet props
+    plate.visible = t >= T.diet0 && t < T.diet1 + 0.2;
+    plate.position.y = lerp(-1.4, 0, outBack(seg(t, T.burst, T.burst + 0.35), 1.6));
+    { const a = t - T.burst; turf.visible = a > 0 && a < 1.6 && plate.visible; if (turf.visible) turfV.forEach((v, i) => { m4.compose(V(PLATE.x + v[0] * a * 0.5, Math.max(0.02, 0.05 + v[1] * a - 4.9 * a * a), PLATE.z + v[2] * a * 0.5), new THREE.Quaternion().setFromEuler(new THREE.Euler(v[3] * a, v[3] * a * 0.7, 0)), V(1, 1, 1)); turf.setMatrixAt(i, m4); }); turf.instanceMatrix.needsUpdate = true; }
+    { const a = smooth(seg(t, T.lift, T.lift + 0.45)); cloche.position.set(0.5 * a, 1.22 + 0.9 * a, -0.2 * a); cloche.rotation.z = -0.6 * a; cloche.visible = a < 0.98; }
+    clocheSteam.update(t);
+    const beat = Math.max(0, Math.sin(Math.PI * seg(t, w(51), w(51) + 0.45)));
+    heart.scale.setScalar(0.13 * (1 + 0.07 * beat));
+    // x-ray
+    const xr = pulse(t, T.xray0 + 0.05, T.xray1 + 0.1, 0.12);
+    for (const [m, c] of bodyMats) { m.transparent = xr > 0; m.opacity = 1 - 0.72 * xr; m.depthWrite = xr < 0.5; m.color.copy(c).lerp(new THREE.Color('#6fb7ff'), xr * 0.8); }
+    xMats.forEach(m => m.opacity = 0.95 * xr * (0.8 + 0.2 * Math.sin(t * 14)));
+    xHeart.position.copy(P.chest).add(V(0.04, -0.02, 0.05)); xHeart.scale.setScalar(0.055 * (1 + 0.08 * Math.max(0, Math.sin(t * 9)))); xHeart.visible = xr > 0;
+    xLiver.position.copy(P.chest).add(V(-0.05, -0.2, 0.06)); xLiver.scale.setScalar(0.06); xLiver.visible = xr > 0;
+    nutrG.position.copy(P.chest); nutr.update(t);
+    // goal: replay on the big screen (frozen first, then live), 36 slam, confetti
+    const rep = t >= T.kick + 0.95 && t < w(72);
+    if (rep) {
+      if (!replayFrozen || t > T.kick + 1.45) { renderer.setRenderTarget(rt); renderer.render(scene, rcam); renderer.setRenderTarget(null); replayFrozen = true; }
+      bigScreen.material[4].emissiveMap = rt.texture;
+    } else bigScreen.material[4].emissiveMap = scr;
+    bigScreen.material[4].needsUpdate = true;
+    pausedL.material.opacity = t > T.kick + 0.95 && t < T.kick + 1.45 ? 1 : 0;
+    const g36 = t - (T.kick + 1.45);
+    goalsL.position.set(0, 39, PL / 2 + 28); goalsL.material.opacity = g36 > 0 && t < T.medi ? 1 : 0; goalsL.scale.set(12, 9, 1).multiplyScalar(0.2 + 0.8 * outBack(seg(g36, 0, 0.3), 2.2));
+    recL.position.copy(P.root).add(V(0, 2.5, 0)); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
+    { const a = t - (T.kick + 1.0); conf.visible = a > 0 && t < T.calm + 0.5; if (conf.visible) confD.forEach((d, i) => { m4.compose(V(d[0] + Math.sin(a * 2 + d[3]) * 0.6, d[1] - a * d[4], d[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(a * 5 + d[3], a * 3, d[3])), V(1, 1, 1)); conf.setMatrixAt(i, m4); }); conf.instanceMatrix.needsUpdate = true; }
+    // meditation halo + motes
+    halo.position.copy(MEDI).add(V(0, 1.0, -0.6)); halo.material.opacity = 0.55 * calm; motes.update(t);
   };
 
+  const flashes2 = [{ t: T.burst, dur: 0.18, a: 0.4 }, { t: T.kick, dur: 0.15, a: 0.6 }, { t: T.kick + 0.75, dur: 0.2, a: 0.55 }, { t: T.kick + 1.45, dur: 0.2, a: 0.5, color: '#ffd23a' }];
   const sfx = [];
-  for (const s of shots.slice(1)) if (!s.cut) sfx.push({ t: s.t - 0.06, s: 'swish', g: 0.16 });
-  sfx.push({ t: T.kick, s: 'thud', g: 0.7 }, { t: T.kick + 0.75, s: 'splash', g: 0.25 }, { t: T.kick + 0.8, s: 'rain', d: 3.5, g: 0.35 }, { t: T.medi, s: 'chime', g: 0.3 });
+  for (const s of shots.slice(1)) sfx.push({ t: s.t - 0.06, s: s.cut ? 'thud' : 'swish', g: s.cut ? 0.12 : 0.16 });
+  sfx.push({ t: T.burst, s: 'thud', g: 0.6 }, { t: T.lift, s: 'blow', g: 0.25 }, { t: T.dim0, s: 'riser', g: 0.2 },
+    { t: T.kick, s: 'thud', g: 0.8 }, { t: T.kick + 0.75, s: 'splash', g: 0.3 }, { t: T.kick + 0.8, s: 'rain', d: T.calm - T.kick - 0.8, g: 0.4 },
+    { t: T.kick + 1.45, s: 'stamp', g: 0.5 }, { t: T.calm, s: 'chime', g: 0.3 });
 
   return {
     duration: END, cam, update, chunks: chunks(words, starts), noWatermark: true, handle: '',
-    grade: { grain: 0.01, vig: 0.2 },
+    grade: { grain: 0.01, vig: 0.2 }, flashes: flashes2,
     sfx, music: { level: 0 },
   };
 }
