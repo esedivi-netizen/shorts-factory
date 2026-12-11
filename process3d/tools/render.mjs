@@ -35,7 +35,7 @@ async function openPage() {
   await page.waitForFunction('window.READY === true', null, { timeout: 180000 });
   return { browser, page };
 }
-const shot = async (page, t) => { await page.evaluate(t => window.renderAt(t), t); return page.screenshot({ type: 'jpeg', quality: 93 }); };
+const shot = async (page, t) => { await page.evaluate(t => window.renderAt(t), t); return page.screenshot({ type: 'jpeg', quality: 93, timeout: 300000 }); };
 
 if (mode === 'cues') {   // export the episode's sound plan for tools/mix.py
   const { browser, page } = await openPage();
