@@ -98,7 +98,7 @@ export async function build({ scene, camera, words }) {
   for (const x of [-24, -8, 8, 24]) { board(x, PL / 2 + 4, 16, Math.PI); board(x, -PL / 2 - 4, 16, 0); }
 
   // stands: tiers + instanced crowd (mostly sky blue)
-  const crowdGeo = new THREE.BoxGeometry(0.45, 0.62, 0.35);
+  const crowdGeo = new THREE.BoxGeometry(0.38, 0.5, 0.3);
   const crowdMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   const spots = [];
   const stand = (cx, cz, len, rotY) => {
@@ -111,7 +111,7 @@ export async function build({ scene, camera, words }) {
     mesh(new THREE.BoxGeometry(len + 2, 1.2, 26 * 0.85 + 4), std('#0e1626', 0.9), [0, 1.2 + 26 * 0.62 + 4, -13], [0.18, 0, 0], g);   // roof
     return g;
   };
-  stand(0, -PL / 2 - 7, PW + 20, 0); stand(0, PL / 2 + 7, PW + 20, Math.PI); stand(-PW / 2 - 7, 0, PL + 20, Math.PI / 2); stand(PW / 2 + 7, 0, PL + 20, -Math.PI / 2);
+  stand(0, -PL / 2 - 12, PW + 20, 0); stand(0, PL / 2 + 12, PW + 20, Math.PI); stand(-PW / 2 - 7, 0, PL + 20, Math.PI / 2); stand(PW / 2 + 7, 0, PL + 20, -Math.PI / 2);
   const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, spots.length);
   const pal = ['#6cc6f0', '#6cc6f0', '#8fd3f5', '#ffffff', '#1c2b4a', '#e9e9e9', '#5ab5e6', '#c9473e'];
   const m4 = new THREE.Matrix4(), cq = new THREE.Quaternion(), col = new THREE.Color(), crowdBase = [];
@@ -219,8 +219,8 @@ export async function build({ scene, camera, words }) {
   const pose = t => {
     H.root.position.copy(rootAt(t));
     const P = H.pose(t, weights, extra);
-    if (t >= T.medi) { H.root.position.y = -0.62; H.root.updateMatrixWorld(true); }
-    P.root = H.root.position.clone(); P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
+    if (t >= T.medi) { const hy = H.B.hips.getWorldPosition(V(0, 0, 0)).y; H.root.position.y += 0.2 - hy; H.root.updateMatrixWorld(true); H.pose(t, weights, extra); }
+    P.root = H.root.position.clone(); P.root.y = 0; P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
     return P;
   };
   pose(0); console.log('posed');
@@ -287,11 +287,11 @@ export async function build({ scene, camera, words }) {
     { t: w(33), a: 'root', p0: [0.6, 2.4, -5.5], p1: [0.8, 2.2, -4.5], l: [0, 1.0, 3], fov: 40 },                       // from behind: defenders passed
     { t: w(41), a: 'root', p0: [1.8, 1.5, 2.6], p1: [1.5, 1.45, 2.2], l: [-0.4, 1.25, 0.3], fov: 36, cut: true },       // diet
     { t: w(50), a: 'plate', p0: [0.35, 0.3, 0.9], p1: [0.25, 0.25, 0.7], l: [0, 0, 0], fov: 34, fly: 0.5 },
-    { t: w(57), a: 'root', p0: [2.6, 1.1, 3.0], p1: [2.2, 0.9, 2.0], l: [0, 0.9, 1.0], fov: 38, cut: true },            // run-up
+    { t: w(57), a: 'root', p0: [2.4, 1.2, 4.2], p1: [2.0, 1.0, 3.2], l: [0, 1.0, 0], fov: 38, cut: true },            // run-up
     { t: T.kick - 0.55, a: 'root', p0: [1.8, 0.35, -0.8], p1: [1.6, 0.35, -0.5], l: [0, 0.6, 1.6], fov: 34, fly: 0.35 }, // strike, low behind
     { t: T.kick + 0.35, a: 'world', p0: [-1.5, 1.6, GZ - 6], p1: [-1.8, 1.7, GZ - 5], l: [-2.3, 1.6, GZ], fov: 40, fly: 0.3 },   // ball hits the net
     { t: w(70) + 0.2, a: 'world', p0: [0.5, 1.6, GZ - 8], p1: [0.4, 1.7, GZ - 7], l: [0, 1.6, GZ], fov: 44, fly: 0.4 },          // 36 counter
-    { t: T.medi, a: 'root', p0: [0, 0.9, 3.2], p1: [0, 0.75, 2.2], l: [0, 0.6, 0], fov: 38, cut: true },                // meditation
+    { t: T.medi, a: 'root', p0: [0.2, 1.0, 3.4], p1: [0.1, 0.9, 2.4], l: [0, 0.75, 0], fov: 38, cut: true },                // meditation
   ];
   let lastP = null;
   const anchors = t => {
