@@ -211,7 +211,7 @@ export async function build({ scene, camera, words }) {
     rotW(B.thighL, X, -1.45 * k); rotW(B.thighL, Y, 0.75 * k);
     rotW(B.thighR, X, -1.45 * k); rotW(B.thighR, Y, -0.75 * k);
     rotW(B.shinL, Y, -2.0 * k); rotW(B.shinR, Y, 2.0 * k);
-    rotW(B.armL, X, -0.55 * k); rotW(B.armR, X, -0.55 * k);
+    rotW(B.armL, Z, -1.0 * k); rotW(B.armR, Z, 1.0 * k); rotW(B.armL, X, -0.45 * k); rotW(B.armR, X, -0.45 * k);
     rotW(B.foreL, Y, 0.5 * k); rotW(B.foreR, Y, -0.5 * k);
     rotW(B.head, X, -0.25 * k);
   };
@@ -286,9 +286,9 @@ export async function build({ scene, camera, words }) {
     { t: w(28), a: 'root', p0: [2.2, 0.5, 3.5], p1: [1.8, 0.45, 3.0], l: [0, 0.9, 0], fov: 34 },                        // front low, speed label
     { t: w(33), a: 'root', p0: [0.6, 2.4, -5.5], p1: [0.8, 2.2, -4.5], l: [0, 1.0, 3], fov: 40 },                       // from behind: defenders passed
     { t: w(41), a: 'root', p0: [1.8, 1.5, 2.6], p1: [1.5, 1.45, 2.2], l: [-0.4, 1.25, 0.3], fov: 36, cut: true },       // diet
-    { t: w(50), a: 'plate', p0: [0.35, 0.3, 0.9], p1: [0.25, 0.25, 0.7], l: [0, 0, 0], fov: 34, fly: 0.5 },
+    { t: w(50), a: 'plate', p0: [0.6, 0.35, 1.4], p1: [0.5, 0.3, 1.15], l: [0, 0, 0], fov: 34, fly: 0.5 },
     { t: w(57), a: 'root', p0: [2.4, 1.2, 4.2], p1: [2.0, 1.0, 3.2], l: [0, 1.0, 0], fov: 38, cut: true },            // run-up
-    { t: T.kick - 0.55, a: 'root', p0: [1.8, 0.35, -0.8], p1: [1.6, 0.35, -0.5], l: [0, 0.6, 1.6], fov: 34, fly: 0.35 }, // strike, low behind
+    { t: T.kick - 0.55, a: 'root', p0: [0.9, 0.55, -1.7], p1: [0.8, 0.5, -1.4], l: [0, 0.7, 0.9], fov: 42, fly: 0.35 }, // strike, low behind
     { t: T.kick + 0.35, a: 'world', p0: [-1.5, 1.6, GZ - 6], p1: [-1.8, 1.7, GZ - 5], l: [-2.3, 1.6, GZ], fov: 40, fly: 0.3 },   // ball hits the net
     { t: w(70) + 0.2, a: 'world', p0: [0.5, 1.6, GZ - 8], p1: [0.4, 1.7, GZ - 7], l: [0, 1.6, GZ], fov: 44, fly: 0.4 },          // 36 counter
     { t: T.medi, a: 'root', p0: [0.2, 1.0, 3.4], p1: [0.1, 0.9, 2.4], l: [0, 0.75, 0], fov: 38, cut: true },                // meditation
