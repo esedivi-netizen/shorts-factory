@@ -2,7 +2,7 @@
 // Night stadium under floodlights, the rigged Haaland model (built-in keepy-uppy clip + retargeted Mixamo run +
 // procedural kick and meditation pose), grey mannequin defenders, a goal with a bulging net.
 import { THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, pulse, rng, std, mesh, group, rbox, canvasTex } from '../../engine/lib.js';
-import { loadPerson, shotCam, chunks, glow, rotW } from '../../engine/zd.js';
+import { loadPerson, shotCam, chunks, glow, rotW, ik2 } from '../../engine/zd.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);   // character frame: he faces +z, his left is +x
@@ -205,15 +205,18 @@ export async function build({ scene, camera, words }) {
     rotW(B.armL, X, -0.5 * strike * back);
   };
   // meditation celebration: cross-legged on the grass, palms up on the knees, chin up, eyes to the sky
-  const mediPose = (t, B) => {
+  const mediPose = (t, B) => {   // IK: knees out, shins crossed, hands resting on the knees (mudra), back tall, chin lifted
     if (t < T.medi) return;
-    const k = 1;
-    rotW(B.thighL, X, -1.4 * k); rotW(B.thighL, Y, 0.6 * k);
-    rotW(B.thighR, X, -1.4 * k); rotW(B.thighR, Y, -0.6 * k);
-    rotW(B.shinL, Y, -2.3 * k); rotW(B.shinR, Y, 2.3 * k);
-    rotW(B.armL, Z, -1.7 * k); rotW(B.armR, Z, 1.7 * k); rotW(B.armL, X, -0.45 * k); rotW(B.armR, X, -0.45 * k);
-    rotW(B.foreL, Y, 0.5 * k); rotW(B.foreR, Y, -0.5 * k);
-    rotW(B.head, X, -0.25 * k);
+    const o = H.root.position, at = (x, y, z) => V(o.x + x, o.y + y, o.z + z), hipY = 0.2 - o.y;   // y measured from the ground
+    const g = (x, y, z) => at(x, y - o.y + 0 * hipY, z);   // ground-relative point
+    ik2(B.thighL, B.shinL, B.footL, g(-0.16, 0.08, 0.34), V(1, 0.05, 0.25));
+    ik2(B.thighR, B.shinR, B.footR, g(0.16, 0.08, 0.42), V(-1, 0.05, 0.25));
+    rotW(B.spine1, X, -0.06); rotW(B.neck, X, -0.12); rotW(B.head, X, -0.22);
+    const br = 0.006 * Math.sin(t * 1.6);   // slow breathing
+    rotW(B.spine, X, br);
+    const kL = B.shinL.getWorldPosition(V(0, 0, 0)), kR = B.shinR.getWorldPosition(V(0, 0, 0));
+    ik2(B.armL, B.foreL, B.handL, kL.clone().add(V(-0.03, 0.09, 0.02)), V(0.6, -0.2, -0.7));
+    ik2(B.armR, B.foreR, B.handR, kR.clone().add(V(0.03, 0.09, 0.02)), V(-0.6, -0.2, -0.7));
   };
   const extra = (t, B) => { kickPose(t, B); mediPose(t, B); };
   const pose = t => {
@@ -289,7 +292,7 @@ export async function build({ scene, camera, words }) {
     { t: T.kick - 0.55, a: 'root', p0: [1.4, 0.8, -2.8], p1: [1.2, 0.75, -2.4], l: [0, 0.75, 0.9], fov: 42, fly: 0.35 }, // strike, low behind
     { t: T.kick + 0.35, a: 'world', p0: [-1.5, 1.6, GZ - 6], p1: [-1.8, 1.7, GZ - 5], l: [-2.3, 1.6, GZ], fov: 40, fly: 0.3 },   // ball hits the net
     { t: w(70) + 0.2, a: 'world', p0: [0.5, 1.6, GZ - 8], p1: [0.4, 1.7, GZ - 7], l: [0, 1.6, GZ], fov: 44, fly: 0.4 },          // 36 counter
-    { t: T.medi, a: 'root', p0: [0.2, 1.0, 3.4], p1: [0.1, 0.9, 2.4], l: [0, 0.75, 0], fov: 38, cut: true },                // meditation
+    { t: T.medi, a: 'root', p0: [1.5, 0.75, 3.6], p1: [0.7, 0.8, 2.9], l: [0, 0.5, 0], fov: 36, cut: true },                // meditation
   ];
   let lastP = null;
   const anchors = t => {
@@ -371,47 +374,79 @@ function worley(x, y, z) {   // distance to nearest + second nearest cell point
   }
   return [d1, d2];
 }
-export function heartModel() {   // ref: salmon-pink fatty heart, dark fibrous muscle window, pink aortic arch, thick navy vein, red/blue surface vessels
+export function heartModel() {   // anatomical: two ventricles + interventricular groove, auricles, aorta/pulmonary trunk/vena cava; soft fat & thin vessels
   const g = new THREE.Group();
-  const geo = new THREE.SphereGeometry(1, 200, 150), p = geo.attributes.position;
+  const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+  // groove path (front), as a function of height: x position of the interventricular groove
+  const grooveX = y => 0.12 - 0.28 * (1 - y) * 0.5;
+  const geo = new THREE.SphereGeometry(1, 240, 180), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = (1 - y) / 2;   // k: 0 top, 1 apex
-    const w = 1.0 - 0.62 * Math.pow(k, 1.6); x *= w * 0.95; z *= w * 0.78; y *= 1.2;
-    x += 0.12 * Math.pow(k, 2) - 0.06; if (x < 0) x *= 1 + 0.12 * (1 - k);   // apex a little right, right ventricle bulge on the left
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = (1 - y) / 2;   // 0 top, 1 apex
+    const w = 1.0 - 0.7 * Math.pow(k, 1.8);
+    x *= w * 0.92; z *= w * 0.75; y *= 1.18;
+    x += 0.18 * Math.pow(k, 2.2);                     // apex swings to the heart's left (viewer's right)
+    if (y > 0.75) { const t = (y - 0.75) / 0.45; x *= 1 - 0.25 * t; z *= 1 - 0.3 * t; }   // narrower base
+    // interventricular groove on the front and back
+    const gx = grooveX(y / 1.18), dg = Math.abs(x - gx);
+    const dent = Math.exp(-dg * dg / 0.004) * (1 - k * 0.6) * 0.05;
+    const n = Math.hypot(x, z) || 1; x -= x / n * dent; z -= z / n * dent;
+    // right ventricle slightly fuller
+    if (x < gx && z > 0) z *= 1.04;
     p.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
-  const base = new THREE.Color('#cf6f76'), light = new THREE.Color('#e39a9c'), fatLine = new THREE.Color('#b9505a'), musc = new THREE.Color('#7f1d24'), musc2 = new THREE.Color('#a0373d'), navy = new THREE.Color('#2a2f66'), vred = new THREE.Color('#b51f28');
+  const muscle = new THREE.Color('#8a1f2a'), muscle2 = new THREE.Color('#b13a44'), pinkFat = new THREE.Color('#e49c9e'), fatHi = new THREE.Color('#f7d9d2'),
+    artery = new THREE.Color('#9c1c26'), vein = new THREE.Color('#3b3570'), dark = new THREE.Color('#6d1c24');
+  // vessel curves on the surface: [x(y)] paths, each with a colour
+  const vessels = [
+    { f: y => grooveX(y), w: 0.012, c: artery }, { f: y => grooveX(y) + 0.03, w: 0.008, c: vein },
+    { f: y => -0.45 + 0.25 * (1 - y) + 0.05 * Math.sin(y * 9), w: 0.007, c: artery, y0: -0.4, y1: 0.7 },
+    { f: y => 0.5 + 0.12 * (1 - y) + 0.04 * Math.sin(y * 11), w: 0.007, c: vein, y0: -0.5, y1: 0.75 },
+    { f: y => 0.25 + 0.35 * (1 - y) * 0.6, w: 0.005, c: artery, y0: -0.2, y1: 0.4 },
+  ];
   paintGeo(geo, (v, n, col) => {
-    const f = fbm(v.x * 2.5, v.y * 2.5, v.z * 2.5);
-    col.copy(base).lerp(light, Math.min(1, f * 1.1));
-    const [c1, c2] = worley(v.x * 5, v.y * 5, v.z * 5), edge = c2 - c1;   // fat cells
-    if (edge < 0.05) col.lerp(fatLine, 0.4 * (1 - edge / 0.05));
-    const ang = Math.atan2(v.y - 0.15, v.x - 0.2), rr = 0.62 + 0.04 * Math.sin(ang * 4) + 0.025 * Math.sin(ang * 9);   // ragged window rim
-    const d = Math.hypot((v.x - 0.2) / 0.9, (v.y - 0.15) / 0.75);
-    const win = v.z > 0.15 && d < rr;
-    if (win) { const st = 0.5 + 0.5 * Math.sin(v.x * 9 + v.y * 70 * 0.25 + v.x * 55 + f * 5); col.copy(musc).lerp(musc2, st * 0.55 + f * 0.2); }
-    const vs = Math.abs(vnoise3(v.x * 2.2 + 4, v.y * 2.2, v.z * 2.2) * 2 - 1), vs2 = Math.abs(vnoise3(v.x * 3.5, v.y * 3.5 + 7, v.z * 3.5) * 2 - 1);
-    if (!win && vs < 0.03) col.copy(navy); else if (!win && vs2 < 0.025) col.copy(vred);
-    return win ? -0.025 : 0.01 * f + (edge < 0.05 ? -0.004 : 0) + (vs < 0.03 ? 0.012 : 0);
+    const y = v.y / 1.18, f = fbm(v.x * 3, v.y * 3, v.z * 3), fine = fbm(v.x * 22, v.y * 22, v.z * 22);
+    // fat: thick around the top (coronary groove) and along the grooves, patchy elsewhere
+    const top = sstep(0.35, 0.8, y), along = Math.exp(-Math.pow(v.x - grooveX(y), 2) / 0.02);
+    const fat = clamp(sstep(0.0, 0.35, top * 0.9 + along * 0.6 + (f - 0.5) * 1.6));
+    col.copy(muscle).lerp(muscle2, f * 0.6);
+    // muscle fibres: fine diagonal striations, only where the muscle shows
+    const fib = 0.5 + 0.5 * Math.sin((v.x * 0.6 + v.y) * 90 + fine * 4); col.lerp(dark, (1 - fat) * fib * 0.18);
+    const [c1, c2] = worley(v.x * 11, v.y * 11, v.z * 11), cell = sstep(0.0, 0.09, c2 - c1);   // fat lobules
+    col.lerp(pinkFat, fat).lerp(fatHi, fat * cell * 0.45).lerp(new THREE.Color('#c0565f'), fat * (1 - cell) * 0.5);
+    let disp = fat * (0.012 * cell - 0.006) + 0.006 * fib * (1 - fat) + 0.004 * fine;
+    if (v.z > -0.2) for (const ve of vessels) {
+      if (ve.y0 !== undefined && (y < ve.y0 || y > ve.y1)) continue;
+      const d = Math.abs(v.x - ve.f(y)) - 0.004 * Math.sin(y * 40);
+      if (d < ve.w) { const a = 1 - sstep(ve.w * 0.4, ve.w, d); col.lerp(ve.c, a * 0.85); disp += 0.008 * a; }
+    }
+    return disp;
   });
-  g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.9, clearcoatRoughness: 0.18 })));
-  const tube = (pts, r, color, { open = true, r1 = r, rough = 0.4, cc = 1 } = {}) => {
-    const c = new THREE.CatmullRomCurve3(pts.map(a => V(...a))), tg = new THREE.TubeGeometry(c, 80, 1, 28, false), tp = tg.attributes.position;
-    // taper radius along the tube
-    const tmp = new THREE.Vector3();
-    for (let i = 0; i < tp.count; i++) { const seg_ = Math.floor(i / 29) / 80, cp = c.getPoint(seg_); tmp.fromBufferAttribute(tp, i).sub(cp).multiplyScalar(lerp(r, r1, seg_)); tp.setXYZ(i, cp.x + tmp.x, cp.y + tmp.y, cp.z + tmp.z); }
+  g.add(new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.85, clearcoatRoughness: 0.16, sheen: 0.4, sheenColor: new THREE.Color('#ffb0b0') })));
+  // vessels: tubes with tapering radius, closed with dark lumen discs
+  const tube = (pts, r, color, { r1 = r, open = true, rough = 0.35 } = {}) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(a => V(...a))), segs = 90, rad = 32, tg = new THREE.TubeGeometry(c, segs, 1, rad, false), tp = tg.attributes.position, tmp = new THREE.Vector3();
+    for (let i = 0; i < tp.count; i++) { const u = Math.floor(i / (rad + 1)) / segs, cp = c.getPoint(u); tmp.fromBufferAttribute(tp, i).sub(cp).multiplyScalar(lerp(r, r1, u)); tp.setXYZ(i, cp.x + tmp.x, cp.y + tmp.y, cp.z + tmp.z); }
     tg.computeVertexNormals();
-    const C = new THREE.Color(color);
-    paintGeo(tg, (v, n, col) => { const f = fbm(v.x * 5, v.y * 5, v.z * 5); col.copy(C).lerp(new THREE.Color('#ffffff'), f * 0.22).lerp(new THREE.Color('#a83a40'), Math.max(0, 0.35 - f) * 0.5); return 0.004 * f; });
-    g.add(new THREE.Mesh(tg, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rough, clearcoat: cc, clearcoatRoughness: 0.12, side: THREE.DoubleSide })));
-    if (open) { const e = c.getPoint(1), d = c.getTangent(1), ring = new THREE.Mesh(new THREE.CircleGeometry(r1 * 0.8, 24), std('#4a0a10', 0.7)); ring.position.copy(e).addScaledVector(d, -0.012); ring.lookAt(e.clone().sub(d)); g.add(ring); }
+    const C = new THREE.Color(color), H_ = new THREE.Color('#f6d6d0');
+    paintGeo(tg, (v, n, col) => { const f = fbm(v.x * 6, v.y * 6, v.z * 6); col.copy(C).lerp(H_, f * 0.3); return 0.003 * f; });
+    g.add(new THREE.Mesh(tg, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.2 })));
+    if (open) { const e = c.getPoint(1), d = c.getTangent(1); const ring = new THREE.Mesh(new THREE.RingGeometry(r1 * 0.72, r1 * 0.98, 32), std('#e9b2ad', 0.5)); ring.position.copy(e); ring.lookAt(e.clone().add(d)); g.add(ring);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(r1 * 0.72, 32), std('#3a070c', 0.8)); hole.position.copy(e).addScaledVector(d, -0.02); hole.lookAt(e.clone().add(d)); g.add(hole); }
   };
-  tube([[-0.15, 0.75, 0.05], [-0.2, 1.3, 0.12], [0.1, 1.65, 0.1], [0.6, 1.62, 0.05], [0.98, 1.42, 0.08]], 0.21, '#d8838a', { r1: 0.17 });   // aortic arch
-  tube([[0.5, -0.1, 0.72], [0.58, 0.5, 0.66], [0.5, 1.0, 0.5], [0.35, 1.4, 0.3]], 0.085, '#1c2050', { open: false, rough: 0.6, cc: 0.25 });        // navy vein
-  tube([[0.35, 0.85, -0.05], [0.55, 1.2, -0.02], [0.72, 1.25, 0.05]], 0.17, '#d6858b', { r1: 0.14 });                                    // pulmonary trunk
-  tube([[-0.62, 0.8, 0.1], [-0.78, 1.08, 0.1]], 0.16, '#d07f82', { r1: 0.12 });                                                          // atrium
-  tube([[0.75, 0.75, -0.25], [0.95, 0.85, -0.3]], 0.1, '#d98c8f', { r1: 0.08 });
+  tube([[0.0, 0.9, 0.05], [-0.05, 1.35, 0.1], [0.2, 1.7, 0.05], [0.62, 1.68, -0.05], [0.9, 1.45, -0.1]], 0.2, '#e3a3a2', { r1: 0.16 });   // aortic arch
+  tube([[0.28, 0.85, 0.25], [0.42, 1.2, 0.2], [0.6, 1.36, 0.05]], 0.17, '#dc9898', { r1: 0.14 });                                     // pulmonary trunk
+  tube([[-0.42, 0.95, -0.05], [-0.45, 1.45, -0.05]], 0.13, '#5a4a7c', { r1: 0.12 });                                                   // superior vena cava (bluish)
+  tube([[0.6, 0.15, 0.62], [0.58, 0.55, 0.6], [0.5, 0.95, 0.42], [0.36, 1.25, 0.28]], 0.055, '#15153a', { open: false, rough: 0.75 });  // great cardiac vein
+  // auricles: flattened crinkly flaps either side of the vessels
+  const flap = (pos, rot, sc, color) => {
+    const fg = new THREE.SphereGeometry(1, 64, 40);
+    paintGeo(fg, (v, n, col) => { col.set(color).lerp(new THREE.Color('#f0c4bf'), fbm(v.x * 4, v.y * 4, v.z * 4) * 0.4); return 0.08 * Math.sin(v.x * 14) * Math.sin(v.y * 12) * (v.x > 0.3 ? 1 : 0); });
+    const m = new THREE.Mesh(fg, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.2 }));
+    m.position.set(...pos); m.rotation.set(...rot); m.scale.set(...sc); g.add(m);
+  };
+  flap([-0.62, 0.82, 0.25], [0, 0.4, 0.5], [0.3, 0.16, 0.12], '#cf7a7f');   // right auricle
+  flap([0.62, 0.78, 0.15], [0, -0.4, -0.6], [0.26, 0.13, 0.1], '#c46b72');  // left auricle
   return g;
 }
 export function liverModel() {   // ref: big lumpy wedge (tall rounded left lobe, smaller right lobe split by a groove), wet dark red, light speckled nodules

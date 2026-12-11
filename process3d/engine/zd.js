@@ -183,3 +183,26 @@ export function glow(color, size, parent) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   s.scale.setScalar(size); parent.add(s); return s;
 }
+
+// Aim a bone so its child (a joint) points at a world target, applying the same world rotation to every copy of the bone.
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
+export function aimW(bone, child, target) {
+  if (!bone || !child) return;
+  bone.updateWorldMatrix(true, true);
+  bone.getWorldPosition(_a); child.getWorldPosition(_b);
+  const from = _b.sub(_a).normalize(), to = _c.copy(target).sub(_a).normalize();
+  _q.setFromUnitVectors(from, to);
+  const ax = new THREE.Vector3(_q.x, _q.y, _q.z), s = ax.length(); if (s < 1e-6) return;
+  rotW(bone, ax.divideScalar(s), 2 * Math.atan2(s, _q.w));
+}
+// two-bone IK: upper -> mid -> end reaches target; pole = world direction the middle joint bends toward
+export function ik2(upper, mid, end, target, pole) {
+  if (!upper || !mid || !end) return;
+  upper.updateWorldMatrix(true, true);
+  const S = upper.getWorldPosition(new THREE.Vector3()), M = mid.getWorldPosition(new THREE.Vector3()), E = end.getWorldPosition(new THREE.Vector3());
+  const a = S.distanceTo(M), b = M.distanceTo(E), T = target.clone(), d = Math.min(S.distanceTo(T), a + b - 1e-4);
+  const dir = T.clone().sub(S).normalize(), cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+  const perp = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+  const elbow = S.clone().add(dir.clone().multiplyScalar(a * cosA)).add(perp.multiplyScalar(a * Math.sqrt(1 - cosA * cosA)));
+  aimW(upper, mid, elbow); aimW(mid, end, S.clone().add(dir.multiplyScalar(d)));
+}
