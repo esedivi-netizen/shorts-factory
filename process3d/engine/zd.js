@@ -31,8 +31,15 @@ function retarget(clip, srcRoot, dstRoot) {
 }
 
 // Load a Mixamo "FBX with skin" character, PBR materials, scaled to `height` metres, feet at y = 0, facing +z.
-export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot' } = {}) {
-  const fbx = await new FBXLoader().loadAsync(url);
+export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose = false } = {}) {
+  // textures referenced with Windows paths (textures\\x.png) resolve next to the FBX
+  const dir = url.slice(0, url.lastIndexOf('/') + 1), mgr = new THREE.LoadingManager();
+  mgr.setURLModifier(u => /textures/i.test(u) && !u.startsWith('blob:') ? dir + 'textures/' + decodeURIComponent(u).split(/[\\/]/).pop() : u);
+  const fbx = await new FBXLoader(mgr).loadAsync(url);
+  // Sketchfab-style Mixamo rigs ("rigHips_00") -> standard names ("mixamorigHips"), tracks of embedded clips too
+  const ren = n => { const m = n.match(/^rig(.+?)_\d+$/); return m ? 'mixamorig' + m[1] : n; };
+  fbx.traverse(o => { if (o.isBone) o.name = ren(o.name); });
+  for (const c of fbx.animations) for (const t of c.tracks) { const [n, ...r] = t.name.split('.'); t.name = [ren(n), ...r].join('.'); }
   const texs = [];
   fbx.traverse(o => {
     if (!o.isMesh) return;
@@ -41,7 +48,7 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot' } = {}
       const n = new THREE.MeshStandardMaterial({ name: m.name, map: m.map || null, normalMap: m.normalMap || null,
         roughness: ROUGH[o.name] ?? 0.7, metalness: 0, color: '#ffffff' });
       if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8; texs.push(m.map); }
-      if (o.name === 'Hair' || o.name === 'Eyelashes') { n.alphaTest = 0.45; n.side = THREE.DoubleSide; n.transparent = false; }
+      if (/hair|lash/i.test(o.name)) { n.alphaTest = 0.45; n.side = THREE.DoubleSide; n.transparent = false; }
       if (o.name === 'Body') { n.color.set('#fff2ea'); }
       return n;
     };
@@ -52,17 +59,29 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot' } = {}
   while (texs.some(t => !t.image || !(t.image.width > 0)) && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 100));
   texs.forEach(t => t.needsUpdate = true);
 
-  fbx.traverse(o => { if (o.isMesh && o.name === 'Eyelashes') o.visible = false; });   // opaque card in this export: reads as black bars
+  fbx.traverse(o => { if (o.isMesh && /lash/i.test(o.name)) o.visible = false; });   // opaque card in this export: reads as black bars
   const root = new THREE.Group(); root.add(fbx);
   fbx.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(fbx, true), s = height / (box.max.y - box.min.y);
   fbx.scale.multiplyScalar(s); fbx.position.y = -box.min.y * s;
 
+  if (tpose) {   // A-pose bind -> T-pose, so Mixamo clips (authored on T-pose rigs) retarget correctly
+    for (const [side, dx] of [['Left', 1], ['Right', -1]]) for (const [a, b] of [['Arm', 'ForeArm'], ['ForeArm', 'Hand'], ['Hand', 'HandMiddle1']]) {
+      const A_ = fbx.getObjectByName('mixamorig' + side + a), B_ = fbx.getObjectByName('mixamorig' + side + b); if (!A_ || !B_) continue;
+      fbx.updateMatrixWorld(true);
+      const d = B_.getWorldPosition(new THREE.Vector3()).sub(A_.getWorldPosition(new THREE.Vector3())).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(d, new THREE.Vector3(dx, 0, 0));
+      const pw = A_.parent.getWorldQuaternion(new THREE.Quaternion()), bw = A_.getWorldQuaternion(new THREE.Quaternion());
+      A_.quaternion.copy(pw.invert().multiply(q.multiply(bw)));
+    }
+    fbx.updateMatrixWorld(true);
+  }
   const mixer = new THREE.AnimationMixer(fbx), acts = {};
+  for (const c of fbx.animations) if (c.duration > 1) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); acts['own:' + c.name] = a; }
   const src = A.people[clipsFrom];
   for (const c of src ? src.animations : []) { const a = mixer.clipAction(retarget(onlyRot(c), src.scene, fbx)); a.play(); a.setEffectiveWeight(0); acts[c.name] = a; }
   const bone = n => fbx.getObjectByName('mixamorig' + n);
-  const B = { head: bone('Head'), top: bone('HeadTop_End'), eyeL: bone('LeftEye'), eyeR: bone('RightEye'), neck: bone('Neck'),
+  const B = { hips: bone('Hips'), spine1: bone('Spine1'), armL: bone('LeftArm'), armR: bone('RightArm'), foreL: bone('LeftForeArm'), foreR: bone('RightForeArm'), thighL: bone('LeftUpLeg'), thighR: bone('RightUpLeg'), shinL: bone('LeftLeg'), shinR: bone('RightLeg'), footR: bone('RightFoot'), footL: bone('LeftFoot'), head: bone('Head'), top: bone('HeadTop_End'), eyeL: bone('LeftEye'), eyeR: bone('RightEye'), neck: bone('Neck'),
     handR: bone('RightHand'), handL: bone('LeftHand'), spine: bone('Spine2') };
   const P = {};   // world anchors, refreshed by pose()
   root.updateMatrixWorld(true);
@@ -134,6 +153,14 @@ export function chunks(words, starts) {
   }
   for (let c = 0; c + 1 < out.length; c++) if (out[c + 1].t0 - out[c].t1 < 0.15) out[c].t1 = out[c + 1].t0;   // no flicker gaps
   return out;
+}
+
+// rotate a bone by a WORLD-space rotation (axis in the character frame: x = his left, y = up, z = facing) on top of
+// whatever the clips set. Call parents before children.
+const _pw = new THREE.Quaternion(), _r = new THREE.Quaternion();
+export function rotW(bone, axis, ang) {
+  if (!bone || !ang) return; bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(_pw);
+  _r.setFromAxisAngle(axis, ang); const bw = _pw.clone().multiply(bone.quaternion); bone.quaternion.copy(_pw.invert().multiply(_r.multiply(bw)));
 }
 
 // soft round glow texture (additive sprites)
