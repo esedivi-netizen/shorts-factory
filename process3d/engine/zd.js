@@ -34,7 +34,7 @@ function retarget(clip, srcRoot, dstRoot) {
 export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose = false } = {}) {
   // textures referenced with Windows paths (textures\\x.png) resolve next to the FBX
   const dir = url.slice(0, url.lastIndexOf('/') + 1), mgr = new THREE.LoadingManager();
-  mgr.setURLModifier(u => /textures/i.test(u) && !u.startsWith('blob:') ? dir + 'textures/' + decodeURIComponent(u).split(/[\\/]/).pop() : u);
+  mgr.setURLModifier(u => /\.(png|jpe?g|tga)$/i.test(u) && !u.startsWith('blob:') && !u.includes('/textures/') ? dir + 'textures/' + decodeURIComponent(u).split(/[\\/]/).pop() : u);
   const fbx = await new FBXLoader(mgr).loadAsync(url);
   // Sketchfab-style Mixamo rigs ("rigHips_00") -> standard names ("mixamorigHips"), tracks of embedded clips too
   const ren = n => { const m = n.match(/^rig(.+?)_\d+$/); return m ? 'mixamorig' + m[1] : n; };
@@ -96,8 +96,8 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
       mixer.update(0);
       if (extra) extra(t, B);
       root.updateMatrixWorld(true);
-      P.eyeL = wp(B.eyeL); P.eyeR = wp(B.eyeR); P.eye = P.eyeL.clone().add(P.eyeR).multiplyScalar(0.5);
-      P.head = wp(B.head); P.top = wp(B.top); P.root = root.position.clone();
+      P.eyeL = wp(B.eyeL || B.head); P.eyeR = wp(B.eyeR || B.head); P.eye = P.eyeL.clone().add(P.eyeR).multiplyScalar(0.5);
+      P.head = wp(B.head); P.top = B.top ? wp(B.top) : P.head.clone().add(V3(0, 0.15, 0)); P.root = root.position.clone();
       P.headQ = B.head.getWorldQuaternion(new THREE.Quaternion()).multiply(headRest);   // rigid head rotation since the bind pose
       P.left = V3(1, 0, 0).applyQuaternion(P.headQ); P.up = V3(0, 1, 0).applyQuaternion(P.headQ); P.fwd = V3(0, 0, 1).applyQuaternion(P.headQ);
       return P;

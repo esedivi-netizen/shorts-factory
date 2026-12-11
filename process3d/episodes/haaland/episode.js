@@ -152,6 +152,7 @@ export async function build({ scene, camera, words }) {
   mesh(new THREE.PlaneGeometry(7.3, 1.85), netMat, [0, 2.42, 0.9], [Math.PI / 2 + 0.05, 0, 0], goal);
 
   // ======================= Haaland
+  console.log('set built');
   const H = await loadPerson('/ph/people/haaland/haaland.fbx', { height: 1.94, clipsFrom: 'Xbot', tpose: true });
   scene.add(H.root);
   const own = Object.keys(H.acts).find(k => k.startsWith('own:'));
@@ -222,7 +223,7 @@ export async function build({ scene, camera, words }) {
     P.root = H.root.position.clone(); P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
     return P;
   };
-  pose(0);
+  pose(0); console.log('posed');
 
   // ball path
   const ballAt = (t, P) => {
