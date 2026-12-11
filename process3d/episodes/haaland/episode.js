@@ -211,7 +211,7 @@ export async function build({ scene, camera, words }) {
     rotW(B.thighL, X, -1.45 * k); rotW(B.thighL, Y, 0.75 * k);
     rotW(B.thighR, X, -1.45 * k); rotW(B.thighR, Y, -0.75 * k);
     rotW(B.shinL, Y, -2.0 * k); rotW(B.shinR, Y, 2.0 * k);
-    rotW(B.armL, Z, -1.0 * k); rotW(B.armR, Z, 1.0 * k); rotW(B.armL, X, -0.45 * k); rotW(B.armR, X, -0.45 * k);
+    rotW(B.armL, Z, -1.7 * k); rotW(B.armR, Z, 1.7 * k); rotW(B.armL, X, -0.45 * k); rotW(B.armR, X, -0.45 * k);
     rotW(B.foreL, Y, 0.5 * k); rotW(B.foreR, Y, -0.5 * k);
     rotW(B.head, X, -0.25 * k);
   };
@@ -271,7 +271,7 @@ export async function build({ scene, camera, words }) {
   const heart = organ('#8e1f25', 0.11, 0.13, 0.1, [-0.1, 1.33, 0], 3); heart.rotation.z = 0.4;
   mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 12), std('#c8a39a', 0.5), [-0.13, 1.46, 0], [0, 0, 0.3], plate);   // aorta stub
   const liver = organ('#5a1d1c', 0.17, 0.05, 0.1, [0.14, 1.27, 0.02], 8);
-  const dietL = sprite(label('COW HEART + LIVER', 1600, 256, 120, '#ff8a7a'), 1.2, 0.19);
+  const dietL = sprite(label('COW HEART + LIVER', 1600, 256, 120, '#ff8a7a'), 0.75, 0.12);
   const goalsL = sprite(label('36', 512, 384, 300, '#ffd23a'), 1.5, 1.125);
   const recL = sprite(label('PL RECORD', 1024, 256, 150, '#ffffff'), 1.6, 0.4);
 
@@ -288,7 +288,7 @@ export async function build({ scene, camera, words }) {
     { t: w(41), a: 'root', p0: [1.8, 1.5, 2.6], p1: [1.5, 1.45, 2.2], l: [-0.4, 1.25, 0.3], fov: 36, cut: true },       // diet
     { t: w(50), a: 'plate', p0: [0.6, 0.35, 1.4], p1: [0.5, 0.3, 1.15], l: [0, 0, 0], fov: 34, fly: 0.5 },
     { t: w(57), a: 'root', p0: [2.4, 1.2, 4.2], p1: [2.0, 1.0, 3.2], l: [0, 1.0, 0], fov: 38, cut: true },            // run-up
-    { t: T.kick - 0.55, a: 'root', p0: [0.9, 0.55, -1.7], p1: [0.8, 0.5, -1.4], l: [0, 0.7, 0.9], fov: 42, fly: 0.35 }, // strike, low behind
+    { t: T.kick - 0.55, a: 'root', p0: [1.4, 0.8, -2.8], p1: [1.2, 0.75, -2.4], l: [0, 0.75, 0.9], fov: 42, fly: 0.35 }, // strike, low behind
     { t: T.kick + 0.35, a: 'world', p0: [-1.5, 1.6, GZ - 6], p1: [-1.8, 1.7, GZ - 5], l: [-2.3, 1.6, GZ], fov: 40, fly: 0.3 },   // ball hits the net
     { t: w(70) + 0.2, a: 'world', p0: [0.5, 1.6, GZ - 8], p1: [0.4, 1.7, GZ - 7], l: [0, 1.6, GZ], fov: 44, fly: 0.4 },          // 36 counter
     { t: T.medi, a: 'root', p0: [0.2, 1.0, 3.4], p1: [0.1, 0.9, 2.4], l: [0, 0.75, 0], fov: 38, cut: true },                // meditation
@@ -329,7 +329,7 @@ export async function build({ scene, camera, words }) {
     hLbl.position.set(P.root.x - 0.6, 1.95 * grow + 0.2, P.root.z); hLbl.material.opacity = hb * smooth(seg(t, w(19), w(19) + 0.2));
     spLbl.position.set(P.root.x - 0.1, 2.35, P.root.z + 0.3); spLbl.material.opacity = pulse(t, w(29) - 0.05, w(33), 0.15); spLbl.scale.setScalar(1).multiply(V(1.6, 0.4, 1)).multiplyScalar(outBack(seg(t, w(29) - 0.05, w(29) + 0.25)));
     plate.visible = t >= T.diet0 && t < T.diet1 + 0.2; plate.position.y = lerp(-1.4, 0, outBack(seg(t, w(49), w(50)), 1.3));
-    dietL.position.copy(plate.position).add(V(0, 1.68, 0)); dietL.material.opacity = pulse(t, w(51), T.diet1, 0.15);
+    dietL.position.copy(plate.position).add(V(0.05, 1.55, 0.2)); dietL.material.opacity = pulse(t, w(51), T.diet1, 0.15);
     goalsL.position.set(0, 3.3, GZ - 0.5); goalsL.material.opacity = pulse(t, w(69), T.medi, 0.12); goalsL.scale.set(1.5, 1.125, 1).multiplyScalar(0.3 + 0.7 * outBack(seg(t, w(69), w(69) + 0.35)));
     recL.position.set(0, 2.45, GZ - 0.5); recL.material.opacity = pulse(t, w(72), T.medi, 0.12);
   };
