@@ -14,7 +14,7 @@ Narration, facts and timing are unchanged. Every timestamp below is the measured
 
 **House rules for the whole film**
 - Nothing holds still. Every shot has at least one of these: a push-in (8–15 % per second), an orbit, a dolly or a handheld drift. The longest hold is 2.0 s.
-- Shots are joined by **whip-flights**: 0.25–0.4 s camera flights with heavy motion blur. Hard cuts are kept for 4 punctuation beats only, marked **CUT**.
+- Shots are joined by **whip-flights**: 0.25–0.4 s camera flights with heavy motion blur. Hard cuts are kept for 5 punctuation beats only, marked **CUT**.
 - Shot rhythm runs about 1.3 shots per second in sections 1–2, slows for the diet reveal, then peaks again at the goal.
 - Scale contrast: every wide shot is followed by an extreme close-up (ECU) within 2 seconds.
 - Impact grammar: a 3-frame push of +6 % zoom, a 4-frame camera shake and a short white flash on a hit (the ball strike, the "36", the net).
@@ -111,7 +111,7 @@ Camera Keyframes:
 - 0:28.17 ("goal") → camera **drops fast** to grass level in front of him (crane-down 0.4 s).
 - 0:28.78 ("sits down") → he **lowers into the cross-legged pose** (blend from standing to seated over 0.5 s). The camera matches his descent so his eyes stay on the same line of the frame.
 - 0:29.38 ("and") → **sound and light drop**: the crowd cuts to silence (audio duck), the stadium lights fade to a deep blue, and a soft halo of light blooms behind him. Floating dust motes hang in the air.
-- 0:29.72 ("meditates") → **slow 360° orbit** around him at chest height (15°/s), **slow push** to a medium-close shot. His eyes close, hands on his knees, a gentle breath. The crowd blurs into bokeh.
+- 0:29.72 ("meditates") → **slow 20° orbit** around him at chest height (about 18°/s), **slow push** to a medium-close shot. His eyes close, hands on his knees, a gentle breath. The crowd blurs into bokeh.
 - 0:30.5 → the final frame **holds 0.3 s** on a symmetrical front medium shot, then the ESE SPORT FILMS logo sweeps across the LED ring behind him as the last beat.
 
 Staging & Notes: the meditation is the payoff contrast: maximum noise at the goal to total stillness. It's the only slow shot in the film, and that contrast is what makes it land. Keep the orbit clean, with no shake.
