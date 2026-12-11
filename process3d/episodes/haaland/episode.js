@@ -2,8 +2,9 @@
 // Night stadium under floodlights, the rigged Haaland model (built-in keepy-uppy clip + retargeted Mixamo run +
 // procedural kick and meditation pose), grey mannequin defenders, a goal with a bulging net.
 import { THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, pulse, rng, std, mesh, group, rbox, canvasTex, steam } from '../../engine/lib.js';
-import { loadPerson, shotCam, chunks, glow, rotW, ik2 } from '../../engine/zd.js';
+import { loadPerson, shotCam, chunks, glow, rotW, ik2, loadMocap, applyMocap, refilter } from '../../engine/zd.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);   // character frame: he faces +z, his left is +x
 
@@ -98,7 +99,12 @@ export async function build({ scene, camera, renderer, words }) {
   for (const x of [-24, -8, 8, 24]) { board(x, PL / 2 + 4, 16, Math.PI); board(x, -PL / 2 - 4, 16, 0); }
 
   // stands: tiers + instanced crowd (mostly sky blue)
-  const crowdGeo = new THREE.BoxGeometry(0.38, 0.5, 0.3);
+  const crowdGeo = (() => {   // low-poly fan: torso, head, shoulders (instanced; colour = shirt)
+    const torso = new THREE.CapsuleGeometry(0.15, 0.26, 3, 8); torso.translate(0, -0.05, 0);
+    const head = new THREE.SphereGeometry(0.1, 8, 6); head.translate(0, 0.32, 0.02);
+    const sh = new THREE.CapsuleGeometry(0.06, 0.3, 2, 6); sh.rotateZ(Math.PI / 2); sh.translate(0, 0.12, 0);
+    return mergeGeometries([torso, head, sh]);
+  })();
   const crowdMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   const spots = [];
   const stand = (cx, cz, len, rotY) => {
@@ -180,13 +186,13 @@ export async function build({ scene, camera, renderer, words }) {
     const W = { _speed: { run: 1.45 } };
     if (t < T.juggle1) { W[own] = 1; return W; }
     if (t >= T.run0 && t < T.run1) { W.run = 1; return W; }
-    if (t >= T.run2 && t < T.kick - 0.55) { W.run = 1; return W; }
+    if (t >= T.run2 && t < T.kick - 0.75) { W.run = 1; return W; }
     if (celeb(t)) { W.run = 1; return W; }
     W.idle = 1; return W;
   };
   const rootAt = t => {
     if (t < T.run0) return V(0, 0, 0);
-    if (t < T.run1) { const j = t - T.jump, y = j > 0 && j < 0.8 ? 0.6 * Math.sin(Math.PI * j / 0.8) : 0; return V(0, y, RUN1_Z0 + (tw(t) - T.run0) * RUN1_SPEED); }
+    if (t < T.run1) return V(0, 0, RUN1_Z0 + (tw(t) - T.run0) * RUN1_SPEED);
     if (t < T.run2) return V(-6, 0, 10);
     if (t < T.kick) { const k = (t - T.run2) / (T.kick - T.run2); return V(0.3, 0, lerp(RUN2_Z0, KICK_Z, k)); }
     if (t < T.kick + 0.8) return V(0.3, 0, KICK_Z + 0.4 * outCubic(seg(t, T.kick, T.kick + 0.6)));
@@ -211,6 +217,10 @@ export async function build({ scene, camera, renderer, words }) {
     const j = t - T.jump; if (j < 0 || j > 0.8) return; const k = Math.sin(Math.PI * j / 0.8);
     rotW(B.thighL, X, -0.6 * k); rotW(B.shinL, X, 1.0 * k); rotW(B.armL, Z, 1.2 * k); rotW(B.armR, Z, -1.2 * k); rotW(B.head, X, -0.35 * k);
   };
+  const KICK = await loadMocap('/ph/mocap/kick2.json'), JUMP = await loadMocap('/ph/mocap/runjump.json');
+  const KICK_IMPACT = 87 / 30, JUMP_APEX = 38 / 30;
+  const kickW = t => pulse(t, T.kick - 1.0, T.kick + 0.9, 0.25), jumpW = t => pulse(t, T.jump - 0.25, T.jump + 1.05, 0.2);
+  let kickOrigin = null;
   const sitK = t => smooth(seg(t, T.sit, T.sit + 0.55));
   const mediPose = (t, B) => {   // stand -> cross-legged (IK), hands to the knees, chin up
     const k = sitK(t); if (k <= 0) return; const kk = Math.sqrt(k);
@@ -224,7 +234,11 @@ export async function build({ scene, camera, renderer, words }) {
     ik2(B.armL, B.foreL, B.handL, tgt(B.handL, kL.clone().add(V(-0.03, 0.09, 0.02))), V(0.6, -0.2, -0.7));
     ik2(B.armR, B.foreR, B.handR, tgt(B.handR, kR.clone().add(V(0.03, 0.09, 0.02))), V(-0.6, -0.2, -0.7));
   };
-  const extra = (t, B) => { kickPose(t, B); jumpPose(t, B); mediPose(t, B); };
+  const extra = (t, B) => {
+    const kw = kickW(t); if (kw > 0 && kickOrigin) applyMocap(H, KICK, t - T.kick + KICK_IMPACT, kickOrigin, kw);
+    const jw = jumpW(t); if (jw > 0) applyMocap(H, JUMP, t - T.jump - 0.4 + JUMP_APEX, H.root.position.clone().setY(0).sub(V(0, 0, 0)), jw);
+    mediPose(t, B);
+  };
   const pose = t => {
     H.root.position.copy(rootAt(t)); H.root.rotation.y = yawAt(t); H.fullReset = sitK(t) > 0;
     const P = H.pose(tw(t), weights, extra);
@@ -233,13 +247,16 @@ export async function build({ scene, camera, renderer, words }) {
     P.root = H.root.position.clone(); P.root.y = 0; P.chest = H.B.spine.getWorldPosition(V(0, 0, 0)); P.footR = H.B.footR.getWorldPosition(V(0, 0, 0));
     return P;
   };
+  { // kick origin: the mocap hips at impact land 0.3 m behind the ball spot
+    const f = KICK.F[Math.round(KICK_IMPACT * 30)], sc = H.hipH / KICK.hip; kickOrigin = V(0.3, 0, KICK_Z).sub(V(f.root.x * sc, 0, f.root.z * sc));
+    pose(T.kick); var KICK_FOOT = H.B.footR.getWorldPosition(V(0, 0, 0)); }
   pose(0);
 
   const ballAt = (t, P) => {
     if (t >= T.run0 && t < T.run1) { const z = P.root.z + 0.75 + 0.12 * Math.abs(Math.sin(runPhase(tw(t)) * Math.PI)); return [V(0.15, 0.11, z), (tw(t) - T.run0) * RUN1_SPEED / 0.11]; }
-    if (t >= T.run2 && t < T.kick) { const z = rootAt(t).z + 0.85 - 0.5 * smooth(seg(t, T.kick - 0.6, T.kick)); return [V(0.25, 0.11, z), t * 40]; }
+    if (t >= T.run2 && t < T.kick) { const k = smooth(seg(t, T.kick - 1.0, T.kick)), z = lerp(rootAt(t).z + 0.85, KICK_FOOT.z + 0.12, k); return [V(lerp(0.25, KICK_FOOT.x, k), 0.11, z), t * 40]; }
     if (t >= T.kick && t < T.medi) {
-      const k = clamp((t - T.kick) / 0.75), s = V(0.25, 0.11, KICK_Z + 0.65), e = V(-2.6, 2.0, GZ + 0.9);
+      const k = clamp((t - T.kick) / 0.75), s = V(KICK_FOOT.x, 0.11, KICK_FOOT.z + 0.12), e = V(-2.6, 2.0, GZ + 0.9);
       const p = s.clone().lerp(e, outCubic(k)); p.y += Math.sin(k * Math.PI) * 0.6;
       if (t > T.kick + 0.75) { const a = t - T.kick - 0.75; p.copy(e).add(V(0.2 * a, -Math.min(1.9, 3 * a * a), 0.3 * Math.min(a, 0.3))); p.y = Math.max(0.11, p.y); }
       return [p, t * 60];
@@ -260,11 +277,16 @@ export async function build({ scene, camera, renderer, words }) {
   }
 
   // real players (Mixamo human, recoloured kits): two red-and-white defenders + a goalkeeper
-  const kit = (p, top, bottom) => { let topMat = null; p.fbx.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-    if (o.name === 'Tops') { m.map = null; m.color.set(top); m.emissive = new THREE.Color('#ffd23a'); m.emissiveIntensity = 0; m.needsUpdate = true; topMat = m; }
-    if (o.name === 'Bottoms') { m.map = null; m.color.set(bottom); m.needsUpdate = true; } } }); p.topMat = topMat; scene.add(p.root); return p; };
-  for (const [x, dz, sp] of [[-1.3, 9, 5.2], [1.6, 13, 5.0]]) defs.push({ p: kit(await loadPerson('/ph/people/Remy.fbx', { height: 1.88 }), '#d41f2b', '#f4f4f4'), x, z0: RUN1_Z0 + dz, sp });
-  const keeper = kit(await loadPerson('/ph/people/Remy.fbx', { height: 1.92 }), '#2fdc6a', '#1b1b1b');
+  // other players: the same footballer model (proper shorts, socks, boots), recoloured; logos blurred away so no real club kit is shown
+  const player = async (kitF, hairF, skinF) => { const p = await loadPerson('/ph/people/haaland/haaland.fbx', { height: 1.9, clipsFrom: 'Xbot', tpose: true });
+    refilter(p, [[/uniform|shorts|shirt/i, kitF], [/hair/i, hairF], [/face|arm|leg|body/i, skinF]]);
+    p.fbx.traverse(o => { if (o.isMesh && /ball/i.test(o.name)) o.visible = false; });
+    p.topMat = null; p.fbx.traverse(o => { if (o.isMesh && /uniform|shirt/i.test(o.name)) { const m = Array.isArray(o.material) ? o.material[0] : o.material; m.emissive = new THREE.Color('#ffd23a'); m.emissiveIntensity = 0; p.topMat = m; } });
+    scene.add(p.root); return p; };
+  const RED = 'blur(5px) hue-rotate(160deg) saturate(2.2) brightness(0.85)', GK = 'blur(5px) hue-rotate(-75deg) saturate(2.4) brightness(1.1)';
+  defs.push({ p: await player(RED, 'brightness(0.25)', 'sepia(0.35) brightness(0.72)'), x: -1.3, z0: RUN1_Z0 + 9, sp: 5.2 });
+  defs.push({ p: await player(RED, 'brightness(0.4) sepia(0.4)', 'brightness(0.95)'), x: 1.6, z0: RUN1_Z0 + 13, sp: 5.0 });
+  const keeper = await player(GK, 'brightness(0.3)', 'sepia(0.2) brightness(0.85)');
   const DIVE = T.kick + 0.12;
   const keeperExtra = (t, B) => { const k = smooth(seg(t, DIVE, DIVE + 0.35)); if (!k) return; const F_ = V(0, 0, -1); rotW(B.armL, F_, -2.4 * k); rotW(B.armR, F_, 2.4 * k); rotW(B.thighR, F_, 0.5 * k); };
 
@@ -457,8 +479,10 @@ export async function build({ scene, camera, renderer, words }) {
   const sfx = [];
   for (const s of shots.slice(1)) sfx.push({ t: s.t - 0.06, s: s.cut ? 'thud' : 'swish', g: s.cut ? 0.12 : 0.16 });
   sfx.push({ t: T.burst, s: 'thud', g: 0.6 }, { t: T.lift, s: 'blow', g: 0.25 }, { t: T.dim0, s: 'riser', g: 0.2 },
-    { t: T.kick, s: 'thud', g: 0.8 }, { t: T.kick + 0.75, s: 'splash', g: 0.3 }, { t: T.kick + 0.8, s: 'rain', d: T.calm - T.kick - 0.8, g: 0.4 },
-    { t: T.kick + 1.45, s: 'stamp', g: 0.5 }, { t: T.calm, s: 'chime', g: 0.3 });
+    { t: T.kick, s: 'thud', g: 0.8 }, { t: T.kick + 0.75, s: 'splash', g: 0.3 }, { t: T.kick + 0.8, s: 'rain', d: T.calm - T.kick - 0.8, g: 0.2 },
+    { t: T.kick + 1.45, s: 'stamp', g: 0.5 }, { t: T.calm, s: 'chime', g: 0.3 },
+    { t: 0.2, f: 'crowd_chant.wav', d: T.dim0 - 0.2, g: 0.16 }, { t: T.jump + 0.35, f: 'crowd_roar.wav', d: 2.2, g: 0.22 },
+    { t: T.kick + 0.75, f: 'crowd_roar.wav', g: 0.5 }, { t: T.kick + 3.2, f: 'crowd_chant.wav', d: T.medi - T.kick - 3.2, g: 0.2 });
 
   return {
     duration: END, cam, update, chunks: chunks(words, starts), noWatermark: true, handle: '',

@@ -141,7 +141,12 @@ def main():
     bed = bed * gain * 0.3 * m.get("level", 1.0)   # level 0 = no music bed (Zack D style)
     fx = np.zeros(n + SR * 2)
     for c in cues["sfx"]:
-        s = SOUNDS[c["s"]](c.get("d", 1.0)); a = int(c["t"] * SR)
+        if "f" in c:   # file cue (e.g. generated crowd), mono-mixed and resampled
+            s, fsr = sf.read(os.path.join(ep, c["f"]), dtype="float32"); s = s.mean(1) if s.ndim > 1 else s
+            s = resample_poly(s, SR, fsr)[: int(c.get("d", 99) * SR)]
+            s = fade(s, 0.01, min(0.5, len(s) / SR / 3))
+        else: s = SOUNDS[c["s"]](c.get("d", 1.0))
+        a = int(c["t"] * SR)
         if a < 0: s = s[-a:]; a = 0
         b = min(len(fx), a + len(s)); fx[a:b] += s[: b - a] * c.get("g", 0.5)
     mix = voice * 1.0 + bed + fx[:n] * 0.55

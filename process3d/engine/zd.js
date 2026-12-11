@@ -89,10 +89,11 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
   const rest = Object.values(B).filter(Boolean).flatMap(b => (b.userData.twins || [b])).map(x => [x, x.quaternion.clone(), animated.has(x) && /Arm|Hand|Shoulder/.test(x.name)]);   // legs/spine: reset every copy; arms: only the unanimated ones (keeps clip arm swing)   // reset each frame: procedural rotW must not accumulate
   const P = {};   // world anchors, refreshed by pose()
   root.updateMatrixWorld(true);
-  const headRest = B.head.getWorldQuaternion(new THREE.Quaternion()).invert();   // bind pose: head upright, facing +z
+  const headRest = B.head.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const hipsO = fbx.getObjectByName('mixamorigHips'), hipsRestQ = hipsO.getWorldQuaternion(new THREE.Quaternion()), hipH = hipsO.getWorldPosition(new THREE.Vector3()).y - root.position.y;   // bind pose: head upright, facing +z
   const wp = o => o.getWorldPosition(new THREE.Vector3());
   return {
-    root, fbx, mixer, acts, B, P,
+    root, fbx, mixer, acts, B, P, hipsRestQ, hipH,
     // weights(t) -> {clipName: weight}; extra(t, B) may add procedural bone rotations after the clips
     pose(t, weights, extra) {
       for (const [b, q, arm] of rest) if (!arm || this.fullReset) b.quaternion.copy(q);   // arms keep the clip swing unless a procedural arm pose needs a clean slate
@@ -205,4 +206,58 @@ export function ik2(upper, mid, end, target, pole) {
   const perp = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
   const elbow = S.clone().add(dir.clone().multiplyScalar(a * cosA)).add(perp.multiplyScalar(a * Math.sqrt(1 - cosA * cosA)));
   aimW(upper, mid, elbow); aimW(mid, end, S.clone().add(dir.multiplyScalar(d)));
+}
+
+// ---- CMU motion capture (tools/amc2json.py) applied by direction matching: every limb bone of the Mixamo rig is aimed
+// along the matching mocap segment, the hips take the mocap pelvis orientation. Facing is normalised to +z.
+const MC = [   // [mixamo bone, mixamo child, mocap start joint, mocap end joint]
+  ['Spine', 'Spine1', 'lowerback', 'upperback'], ['Spine1', 'Spine2', 'upperback', 'thorax'], ['Spine2', 'Neck', 'thorax', 'lowerneck'],
+  ['Neck', 'Head', 'lowerneck', 'upperneck'], ['Head', 'HeadTop_End', 'upperneck', 'head'],
+  ['LeftArm', 'LeftForeArm', 'lclavicle', 'lhumerus'], ['LeftForeArm', 'LeftHand', 'lhumerus', 'lradius'],
+  ['RightArm', 'RightForeArm', 'rclavicle', 'rhumerus'], ['RightForeArm', 'RightHand', 'rhumerus', 'rradius'],
+  ['LeftUpLeg', 'LeftLeg', 'lhipjoint', 'lfemur'], ['LeftLeg', 'LeftFoot', 'lfemur', 'ltibia'], ['LeftFoot', 'LeftToeBase', 'ltibia', 'lfoot'],
+  ['RightUpLeg', 'RightLeg', 'rhipjoint', 'rfemur'], ['RightLeg', 'RightFoot', 'rfemur', 'rtibia'], ['RightFoot', 'RightToeBase', 'rtibia', 'rfoot'],
+];
+export async function loadMocap(url) {
+  const d = await (await fetch(url)).json(), F = d.frames.map(f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, V3(...v)])));
+  const basis = f => { const L = f.lhipjoint.clone().sub(f.rhipjoint).normalize(), U = f.lowerback.clone().sub(f.root).normalize();
+    U.sub(L.clone().multiplyScalar(U.dot(L))).normalize(); return [L, U, L.clone().cross(U)]; };
+  const [, , F0] = basis(F[0]), yaw = Math.atan2(F0.x, F0.z), q0 = new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -yaw), o = F[0].root.clone();
+  for (const f of F) for (const k in f) f[k].sub(V3(o.x, 0, o.z)).applyQuaternion(q0);
+  return { F, fps: d.fps, hip: F[0].root.y, basis };
+}
+// pose person H (from loadPerson) with mocap frame at clip time ct; origin = world point under the hips at frame 0; w = blend 0..1
+export function applyMocap(H, M, ct, origin, w = 1) {
+  if (w <= 0) return;
+  const fi = clamp(ct * M.fps, 0, M.F.length - 1), i0 = Math.floor(fi), i1 = Math.min(i0 + 1, M.F.length - 1), a = fi - i0;
+  const f = {}; for (const k in M.F[i0]) f[k] = M.F[i0][k].clone().lerp(M.F[i1][k], a);
+  const bone = n => H.fbx.getObjectByName('mixamorig' + n);   // the animated (outer) copies; skin copies follow
+  const hips = bone('Hips'), s = H.hipH / M.hip;
+  // hips: position + orientation
+  const [L, U, Fw] = M.basis(f), m = new THREE.Matrix4().makeBasis(L, U, Fw), q = new THREE.Quaternion().setFromRotationMatrix(m);
+  const tq = q.multiply(H.hipsRestQ), pw = hips.parent.getWorldQuaternion(new THREE.Quaternion());
+  const loc = pw.invert().multiply(tq); hips.quaternion.slerp(loc, w);
+  const wp = origin.clone().add(V3(f.root.x * s, f.root.y * s, f.root.z * s));
+  hips.parent.updateWorldMatrix(true, false); const lp = hips.parent.worldToLocal(wp.clone());
+  hips.position.lerp(lp, w);
+  hips.updateWorldMatrix(false, true);
+  for (const [b, c, ms, me] of MC) {
+    const B = bone(b), C = bone(c); if (!B || !C || !f[ms] || !f[me]) continue;
+    const dir = f[me].clone().sub(f[ms]); if (dir.lengthSq() < 1e-8) continue;
+    B.updateWorldMatrix(true, false);
+    const p = B.getWorldPosition(V3(0, 0, 0)), len = C.getWorldPosition(V3(0, 0, 0)).distanceTo(p);
+    const cur = C.getWorldPosition(V3(0, 0, 0)), tgt = p.clone().add(dir.normalize().multiplyScalar(len));
+    aimW(B, C, cur.lerp(tgt, w));
+  }
+}
+
+// Recolour a loaded person's textures with canvas filters, per texture-name pattern: [[/uniform/i, 'hue-rotate(160deg)'], ...]
+export function refilter(H, rules) {
+  const done = new Map();
+  H.fbx.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+    const map = m.map; if (!map || !map.image) continue; const key = (map.name || '') + ' ' + (map.image.src || '') + ' ' + o.name + ' ' + m.name;
+    const rule = rules.find(([re]) => re.test(key)); if (!rule) continue;
+    if (!done.has(map)) { const img = map.image, c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.filter = rule[1]; g.drawImage(img, 0, 0);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.anisotropy = 8; done.set(map, t); }
+    m.map = done.get(map); m.needsUpdate = true; } });
 }
