@@ -76,6 +76,10 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
     }
     fbx.updateMatrixWorld(true);
   }
+  // some exports give each skinned mesh its own copy of the skeleton (same bone names): clips bind to the first copy by
+  // name, so every mesh is re-bound to that one copy -- then a clip moves the whole body, not just one garment
+  { const first = {}; fbx.traverse(o => { if (o.name && !(o.name in first)) first[o.name] = o; });   // same pre-order search the mixer uses to bind tracks
+    fbx.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => first[b.name] || b), o.skeleton.boneInverses), o.bindMatrix); }); }
   const mixer = new THREE.AnimationMixer(fbx), acts = {};
   for (const c of fbx.animations) if (c.duration > 1) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); acts['own:' + c.name] = a; }
   const src = A.people[clipsFrom];
@@ -87,6 +91,7 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
     handR: bone('RightHand'), handL: bone('LeftHand'), spine: bone('Spine2') };
   const animated = new Set(); for (const a of Object.values(acts)) for (const tr of a.getClip().tracks) { const o = fbx.getObjectByName(tr.name.split('.')[0]); if (o) animated.add(o); }
   const rest = Object.values(B).filter(Boolean).flatMap(b => (b.userData.twins || [b])).map(x => [x, x.quaternion.clone(), animated.has(x) && /Arm|Hand|Shoulder/.test(x.name)]);   // legs/spine: reset every copy; arms: only the unanimated ones (keeps clip arm swing)   // reset each frame: procedural rotW must not accumulate
+  const hipsRestPos = (B.hips.userData.twins || [B.hips]).map(x => [x, x.position.clone()]);   // mocap moves the hips: put them back every frame
   const P = {};   // world anchors, refreshed by pose()
   root.updateMatrixWorld(true);
   const headRest = B.head.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -96,7 +101,8 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
     root, fbx, mixer, acts, B, P, hipsRestQ, hipH,
     // weights(t) -> {clipName: weight}; extra(t, B) may add procedural bone rotations after the clips
     pose(t, weights, extra) {
-      for (const [b, q, arm] of rest) if (!arm || this.fullReset) b.quaternion.copy(q);   // arms keep the clip swing unless a procedural arm pose needs a clean slate
+      for (const [b, q, arm] of rest) if (!arm || this.fullReset) b.quaternion.copy(q);
+      for (const [x, p] of hipsRestPos) x.position.copy(p);   // arms keep the clip swing unless a procedural arm pose needs a clean slate
       const w = weights(t); let tot = 0;
       for (const [n, a] of Object.entries(acts)) { const k = w[n] || 0; a.setEffectiveWeight(k); const d = a.getClip().duration; a.time = w._time?.[n] !== undefined ? clamp(w._time[n], 0, d - 1e-3) : d < 0.25 ? 0 : (t * (w._speed?.[n] ?? 1)) % d; tot += k; }   // single-pose clips hold their first frame
       mixer.update(0);
@@ -242,7 +248,7 @@ export async function loadMocap(url) {
   return { F, fps: d.fps, hip: F[0].root.y, basis };
 }
 // pose person H (from loadPerson) with mocap frame at clip time ct; origin = world point under the hips at frame 0; w = blend 0..1
-export function applyMocap(H, M, ct, origin, w = 1) {
+export function applyMocap(H, M, ct, origin, w = 1, inPlace = false) {
   if (w <= 0) return;
   const fi = clamp(ct * M.fps, 0, M.F.length - 1), i0 = Math.floor(fi), i1 = Math.min(i0 + 1, M.F.length - 1), a = fi - i0;
   const f = {}; for (const k in M.F[i0]) f[k] = M.F[i0][k].clone().lerp(M.F[i1][k], a);
@@ -253,6 +259,7 @@ export function applyMocap(H, M, ct, origin, w = 1) {
   const tq = q.multiply(H.hipsRestQ), pw = hips.parent.getWorldQuaternion(new THREE.Quaternion());
   const loc = pw.invert().multiply(tq); hips.quaternion.slerp(loc, w);
   const wp = origin.clone().add(V3(f.root.x * s, f.root.y * s, f.root.z * s));
+  if (inPlace) { wp.x = origin.x; wp.z = origin.z; }   // looping cycles: the body stays over the root, the root does the travelling
   hips.parent.updateWorldMatrix(true, false); const lp = hips.parent.worldToLocal(wp.clone());
   hips.position.lerp(lp, w);
   hips.updateWorldMatrix(false, true);

@@ -76,8 +76,8 @@ export async function build({ scene, camera, renderer, words }) {
   // grass is drawn on the inner PW x PL area: shrink UVs so the lines land on the real pitch, border = plain grass
   { const uv = pitch.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * (PW + 12) / PW + 0.5, (uv.getY(i) - 0.5) * (PL + 12) / PL + 0.5); grass.wrapS = grass.wrapT = THREE.MirroredRepeatWrapping; }
   // centre-circle logo painted on the grass
-  const paint = canvasTex(1024, 512, (g, W, H) => { g.clearRect(0, 0, W, H); drawLogo(g, 90, 250, 170, { fg: 'rgba(255,255,255,.9)', accent: 'rgba(41,211,255,.95)', shadow: false }); });
-  const pm = mesh(new THREE.PlaneGeometry(14, 7), new THREE.MeshStandardMaterial({ map: paint, transparent: true, roughness: 0.9, depthWrite: false }), [0, 0.01, 0], [-Math.PI / 2, 0, Math.PI], scene);
+  const paint = canvasTex(1024, 512, (g, W, H) => { g.clearRect(0, 0, W, H); drawLogo(g, 60, 250, 150, { fg: 'rgba(255,255,255,.9)', accent: 'rgba(41,211,255,.95)', shadow: false }); });
+  const pm = mesh(new THREE.PlaneGeometry(11, 5.5), new THREE.MeshStandardMaterial({ map: paint, transparent: true, roughness: 0.9, depthWrite: false }), [0, 0.01, 0], [-Math.PI / 2, 0, Math.PI], scene);
   pm.renderOrder = 1;
 
   // LED advertising boards around the pitch: animated ESE SPORT FILMS loop
@@ -159,6 +159,7 @@ export async function build({ scene, camera, renderer, words }) {
 
   // ======================= Haaland
   const H = await loadPerson('/ph/people/haaland/haaland.fbx', { height: 1.94, clipsFrom: 'Xbot', tpose: true });
+  await addClip(H, '/ph/mixamo/jog.fbx', 'mrun', { hipY: true });   // Mixamo Soccer Pack mocap run (natural arm drive and bounce), played fast for his top speed
   scene.add(H.root);
   const own = Object.keys(H.acts).find(k => k.startsWith('own:'));
   let builtinBall = null; H.fbx.traverse(o => { if (o.isMesh && /ball/i.test(o.name)) builtinBall = o; });
@@ -185,8 +186,8 @@ export async function build({ scene, camera, renderer, words }) {
   const weights = t => {
     const W = { _speed: { run: 1.9 } };
     if (t < T.juggle1) { W[own] = 1; return W; }
-    if (t >= T.run0 && t < T.run1) { W.run = 1; return W; }
-    if (t >= T.run2 && t < T.kick - 0.75) { W.run = 1; return W; }
+    if (t >= T.run0 && t < T.run1) { W.mrun = 1; W._speed.mrun = 1.75; return W; }
+    if (t >= T.run2 && t < T.kick - 0.75) { W.mrun = 1; W._speed.mrun = 1.5; return W; }
     if (celeb(t)) { W.run = 1; return W; }
     W.idle = 1; return W;
   };
@@ -217,6 +218,8 @@ export async function build({ scene, camera, renderer, words }) {
     const j = t - T.jump; if (j < 0 || j > 0.8) return; const k = Math.sin(Math.PI * j / 0.8);
     rotW(B.thighL, X, -0.6 * k); rotW(B.shinL, X, 1.0 * k); rotW(B.armL, Z, 1.2 * k); rotW(B.armR, Z, -1.2 * k); rotW(B.head, X, -0.35 * k);
   };
+  // sprint: CMU subject 9 run (real runner: knee lift, arm drive), one stride cycle (frames 12-33) looped and sped up for 10 m/s
+  const RUNM = await loadMocap('/ph/mocap/run09_01.json'), RC0 = 12 / 30, RCP = 21 / 30, RSPD = 1.65;
   const KICK = await loadMocap('/ph/mocap/kick2.json'), JUMP = await loadMocap('/ph/mocap/runjump.json');
   const KICK_IMPACT = 87 / 30, JUMP_APEX = 38 / 30;
   const kickW = t => pulse(t, T.kick - 1.0, T.kick + 0.9, 0.25), jumpW = t => pulse(t, T.jump - 0.25, T.jump + 1.05, 0.2);
@@ -235,7 +238,8 @@ export async function build({ scene, camera, renderer, words }) {
     ik2(B.armR, B.foreR, B.handR, tgt(B.handR, kR.clone().add(V(0.03, 0.09, 0.02))), V(-0.6, -0.2, -0.7));
   };
   const extra = (t, B) => {
-    const rw = pulse(t, T.run0, T.run1, 0.25) * (1 - pulse(t, T.jump - 0.3, T.jump + 1.0, 0.15)); if (rw > 0) { rotW(B.spine1, X, 0.22 * rw); rotW(B.head, X, -0.12 * rw); }
+    const rw = pulse(t, T.run0, T.run1, 0.25) * (1 - pulse(t, T.jump - 0.3, T.jump + 1.0, 0.15));
+    if (rw > 0) { applyMocap(H, RUNM, RC0 + ((t * RSPD) % RCP), H.root.position.clone().setY(0), rw, true); rotW(B.spine1, X, 0.1 * rw); }
     const kw = kickW(t); if (kw > 0 && kickOrigin) applyMocap(H, KICK, t - T.kick + KICK_IMPACT, kickOrigin, kw);
     const jw = jumpW(t); if (jw > 0) applyMocap(H, JUMP, t - T.jump - 0.4 + JUMP_APEX, H.root.position.clone().setY(0).sub(V(0, 0, 0)), jw);
     mediPose(t, B);
@@ -385,7 +389,7 @@ export async function build({ scene, camera, renderer, words }) {
     { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
     // 0:13 defenders
     // chase re-shot per zackd/ZACKD_STYLE_STUDY.md: 1-2 s shots, hard cuts or 0.25 s whips, low angle for power, follow at his speed
-    { t: w(33), a: 'world', p0: [0, 19, -9], p1: [0, 16, -8], l: [0, 0, 0.5], fov: 44, cut: true },                          // top-down: defenders glow on "can't"
+    { t: w(33), a: 'world', p0: [0, 27, -11], p1: [0, 24, -10], l: [0, 0, 1.2], fov: 46, cut: true },                          // top-down: defenders glow on "can't"
     { t: w(36) - 0.2, a: 'chest', p0: [4.6, -1.0, 1.2], p1: [4.1, -0.9, 0.7], l: [-0.6, 0.35, 0], fov: 46, cut: true },   // low side angle: both rise, he wins it
     { t: w(37), a: 'head', p0: [0.95, 0.12, 0.85], p1: [0.75, 0.08, 0.7], l: [0, 0.05, 0.25], fov: 30, fly: 0.25, roll: 0.1 }, // close-up: ball off the forehead
     { t: w(39), a: 'root', p0: [-4.0, 0.8, 0.6], p1: [-4.2, 0.75, 0.2], l: [0.3, 0.95, -0.3], fov: 50, fly: 0.25 },       // tracking alongside: the slide misses
