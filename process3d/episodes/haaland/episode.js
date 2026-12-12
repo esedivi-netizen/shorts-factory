@@ -341,7 +341,7 @@ export async function build({ scene, camera, renderer, words }) {
   const turf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.04, 0.07), std('#3d7a2f', 0.9), 26); scene.add(turf);
   const turfV = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283 + R() * 0.3, s = 1.2 + R() * 2; return [Math.cos(a) * s, 2.5 + R() * 2.5, Math.sin(a) * s, R() * 9]; });
   // x-ray: glowing organ clones inside his chest
-  const glowify = (o, c) => { o.traverse(m => { if (m.isMesh) m.material = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false }); }); o.renderOrder = 12; return o; };
+  const glowify = (o, c) => { o.traverse(m => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.35, transparent: true, opacity: 0, depthTest: false }); }); o.renderOrder = 12; return o; };
   const xHeart = glowify(heart.clone(), '#ff4d6d'), xLiver = glowify(liver.clone(), '#ff8a3d'); scene.add(xHeart, xLiver);
   const xMats = []; xHeart.traverse(m => m.isMesh && xMats.push(m.material)); xLiver.traverse(m => m.isMesh && xMats.push(m.material));
   const bodyMats = []; H.fbx.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => bodyMats.push([m, m.color.clone()])); });
@@ -376,43 +376,43 @@ export async function build({ scene, camera, renderer, words }) {
     // 0:00 intro
     { t: 0, a: 'ball', p0: [0.12, 0.04, 0.55], p1: [0.16, 0.1, 0.72], l: [0, 0, 0], fov: 30 },
     { t: w(2), a: 'root', p0: [0.35, 1.65, 1.8], p1: [0.3, 1.68, 1.5], l: [0, 1.55, 0], fov: 30, fly: 0.35 },
-    { t: w(3), a: 'root', p0: [5, 6, 8], p1: [4.2, 5.0, 6.8], l: [0, 0.8, 0], fov: 40, fly: 0.35 },
+    { t: w(3), a: 'root', p0: [2.6, 2.4, 4.0], p1: [2.1, 2.0, 3.3], l: [0, 1.0, 0], fov: 40, fly: 0.35 },
     { t: w(6), a: 'root', p0: [0.9, 0.12, 1.4], p1: [-0.6, 0.14, 1.5], l: [0, 0.95, 0], fov: 62, cut: true },
-    { t: w(9), a: 'root', p0: [-1.8, 1.1, 1.3], p1: [-1.7, 1.1, -1.1], l: [0, 1.0, 0], fov: 40, fly: F },
+    { t: w(9), a: 'root', p0: [-2.6, 1.35, 1.9], p1: [-2.5, 1.35, -1.5], l: [0, 1.25, 0], fov: 42, fly: F },
     { t: w(11), a: 'head', p0: [0.45, 0.1, 1.25], p1: [0.2, 0.05, 0.7], l: [0, 0, 0], fov: 32, fly: F },
     // 0:05 body + height
-    { t: w(12), a: 'root', p0: [0.25, 0.06, 0.75], p1: [0.2, 1.45, 0.62], l: [0, 1.6, 0], l1: [0, 2.3, 0], fov: 70, fly: F },
-    { t: w(18), a: 'root', p0: [4.2, 0.6, -0.05], p1: [4.0, 1.5, -0.05], l: [0, 0.9, -0.05], l1: [0, 1.6, -0.05], fov: 38, cut: true },
+    { t: w(12), a: 'root', p0: [0.6, 0.8, 2.0], p1: [0.45, 1.25, 1.55], l: [0, 1.45, 0], l1: [0, 1.7, 0], fov: 45, fly: F },
+    { t: w(18), a: 'root', p0: [5.4, 0.8, -0.05], p1: [5.2, 1.4, -0.05], l: [0, 1.0, -0.05], l1: [0, 1.4, -0.05], fov: 38, cut: true },
     { t: w(21), a: 'root', p0: [4.4, 1.0, -0.05], p1: [6.0, 1.0, -0.05], l: [0, 0.95, -0.05], fov: 38, roll: 4, fly: F },
     // 0:09 speed
     { t: w(22), a: 'root', p0: [2.6, 0.9, -0.3], p1: [2.6, 0.9, 0.2], l: [0, 0.95, 0.15], fov: 45, fly: F },
-    { t: w(26), a: 'root', p0: [1.4, 0.15, 0.4], p1: [1.4, 0.15, 0.9], l: [0, 0.3, 0.5], fov: 55, fly: 0.25 },
+    { t: w(26), a: 'root', p0: [1.9, 0.45, 0.5], p1: [1.8, 0.4, 1.0], l: [0, 0.8, 0.4], fov: 50, fly: 0.25 },
     { t: w(29), a: 'root', p0: [0.5, 0.35, 3.6], p1: [0.3, 0.45, 1.4], l: [0, 1.0, 0], fov: 42, fly: F },
-    { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
+    { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, cut: true },
     // 0:13 defenders
     // chase re-shot per zackd/ZACKD_STYLE_STUDY.md: 1-2 s shots, hard cuts or 0.25 s whips, low angle for power, follow at his speed
-    { t: w(33), a: 'world', p0: [0, 27, -11], p1: [0, 24, -10], l: [0, 0, 1.2], fov: 46, cut: true },                          // top-down: defenders glow on "can't"
+    { t: w(33), a: 'world', p0: [0, 17, -7.5], p1: [0, 15, -6.5], l: [0, 0, 1.2], fov: 46, cut: true },                          // top-down: defenders glow on "can't"
     { t: w(36) - 0.2, a: 'chest', p0: [4.6, -1.0, 1.2], p1: [4.1, -0.9, 0.7], l: [-0.6, 0.35, 0], fov: 46, cut: true },   // low side angle: both rise, he wins it
     { t: w(37), a: 'head', p0: [0.95, 0.12, 0.85], p1: [0.75, 0.08, 0.7], l: [0, 0.05, 0.25], fov: 30, fly: 0.25, roll: 0.1 }, // close-up: ball off the forehead
-    { t: w(39), a: 'root', p0: [-4.0, 0.8, 0.6], p1: [-4.2, 0.75, 0.2], l: [0.3, 0.95, -0.3], fov: 50, fly: 0.25 },       // tracking alongside: the slide misses
+    { t: w(39), a: 'root', p0: [-4.0, 0.8, 0.6], p1: [-4.2, 0.75, 0.2], l: [0, 1.1, -0.3], fov: 56, fly: 0.25 },       // tracking alongside: the slide misses
     // 0:16 diet
-    { t: T.diet0, a: 'root', p0: [0.6, 1.6, 2.8], p1: [0.3, 1.62, 1.6], l: [0, 1.55, 0], fov: 34, cut: true },
+    { t: T.diet0, a: 'root', p0: [0.9, 1.6, 2.8], p1: [-0.5, 1.62, 1.8], l: [0, 1.5, 0], fov: 36, cut: true },
     { t: T.burst, a: 'plate', p0: [0.7, 0.45, 1.8], p1: [0.6, 0.05, 1.5], l: [0, -0.1, 0], fov: 40, fly: F },
-    { t: w(46), a: 'plate', p0: [0.4, 0.2, 0.95], p1: [0.32, 0.18, 0.8], l: [0, 0.06, 0], fov: 32, cut: true },
+    { t: w(46), a: 'plate', p0: [0.8, 0.35, 1.7], p1: [0.6, 0.3, 1.35], l: [0, 0.06, 0], fov: 34, cut: true },
     { t: w(50), a: 'heart', p0: [0.6, 0.1, 0.5], p1: [-0.2, 0.12, 0.7], l: [0, 0, 0], fov: 32, fly: F },
     { t: w(53), a: 'liver', p0: [-0.4, 0.15, 0.5], p1: [0.2, 0.12, 0.55], l: [0, 0, 0], fov: 32, fly: F },
     { t: T.xray0, a: 'chest', p0: [0.12, 0.05, 0.95], p1: [0.05, 0.0, 0.62], l: [0, -0.06, 0], fov: 34, fly: 0.25 },
     { t: T.xray1, a: 'root', p0: [1.0, 1.4, 2.6], p1: [2.2, 2.0, 5.0], l: [0, 1.2, 0], fov: 40, fly: 0.25 },
     // 0:21 record
-    { t: T.run2, a: 'world', p0: [1.2, 0.2, 31.5], p1: [1.0, 0.25, 32.2], l: [0.2, 0.5, 26], l1: [0.2, 0.7, 29.5], fov: 40, cut: true },
-    { t: w(63), a: 'root', p0: [-2.2, 0.6, 0.8], p1: [-1.2, 0.6, -2.0], l: [0, 0.7, 1.5], fov: 38, fly: 0.35 },
+    { t: T.run2, a: 'world', p0: [1.2, 1.1, 31.5], p1: [1.0, 1.0, 32.2], l: [0.2, 0.9, 26], l1: [0.2, 1.0, 29.5], fov: 40, cut: true },
+    { t: w(63), a: 'root', p0: [-2.2, 1.0, 0.8], p1: [-1.4, 1.0, -1.6], l: [0, 0.95, 0.4], fov: 38, fly: 0.35 },
     { t: w(65), a: 'root', p0: [1.6, 0.35, 2.2], p1: [1.5, 0.33, 2.0], l: [0, 0.6, 0.5], fov: 45, fly: F },
     { t: T.kick, a: 'ball', p0: [0.35, 0.15, -0.9], l: [0, 0, 1.5], fov: 50, cut: true, shake: 0.03 },
     { t: T.kick + 0.42, a: 'world', p0: [-2.4, 1.7, GZ + 2.7], p1: [-2.4, 1.7, GZ + 2.5], l: [-2.0, 1.4, GZ - 6], fov: 52, cut: true, shake: 0.05 },
     { t: T.kick + 0.95, a: 'world', p0: [0, 24, 46], p1: [0, 26, 54], l: [0, 30, PL / 2 + 30], l1: [0, 32, PL / 2 + 30], fov: 42, fly: F },
     { t: w(72), a: 'root', p0: [2.5, 6, 4.5], p1: [2.8, 2.2, 4.8], l: [0, 1.0, 0], fov: 40, fly: 0.35 },
     // 0:27 meditation
-    { t: T.medi, a: 'root', p0: [3.5, 3.2, 6.0], p1: [3.1, 2.7, 5.3], l: [0, 0.8, 0], fov: 38, cut: true },
+    { t: T.medi, a: 'root', p0: [3.5, 3.0, 6.0], p1: [2.2, 2.0, 4.2], l: [0, 0.9, 0], fov: 38, cut: true },
     { t: w(77), a: 'root', p0: [0.8, 1.5, 3.0], p1: [0.6, 0.75, 2.6], l: [0, 1.4, 0], l1: [0, 0.65, 0], fov: 38, fly: 0.4 },
     { t: T.calm, a: 'root', p0: [1.2, 0.85, 2.7], p1: [-0.5, 0.85, 2.3], l: [0, 0.65, 0], fov: 34, fly: 0.5 },
   ];
