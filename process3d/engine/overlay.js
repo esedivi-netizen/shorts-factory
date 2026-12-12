@@ -37,12 +37,12 @@ export class Overlay {
   }
   // Zack D-style phrase caption: white heavy rounded font, lower case as spoken, thin dark outline + soft shadow, no animation
   captionZ(txt, y = 0.78) {
-    const g = this.g; let size = this.W * 0.068;
+    const g = this.g; let size = this.W * 0.09;
     g.save(); g.font = `900 ${size}px Nunito`; const tw = g.measureText(txt).width; if (tw > this.W * 0.86) size *= this.W * 0.86 / tw;
     g.font = `900 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
     const x = this.W / 2, yy = this.H * y;
     g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = size * 0.18; g.shadowOffsetY = size * 0.04;
-    g.lineWidth = size * 0.07; g.strokeStyle = 'rgba(20,20,20,0.85)'; g.strokeText(txt, x, yy);
+    g.lineWidth = size * 0.16; g.strokeStyle = 'rgba(15,15,15,0.95)'; g.strokeText(txt, x, yy);
     g.shadowColor = 'transparent'; g.fillStyle = '#ffffff'; g.fillText(txt, x, yy); g.restore();
   }
   // the yellow (or coloured) upper-case label at the top of the frame for key terms and numbers

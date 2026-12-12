@@ -44,11 +44,11 @@ export async function build({ scene, camera, renderer, words }) {
   const END = we(words.length - 1) + 0.5;
   const R = rng(11);
 
-  // ======================= stadium at night
-  scene.background = new THREE.Color('#081428');
-  scene.fog = new THREE.Fog('#0b1a33', 60, 190);
-  const hemi = new THREE.HemisphereLight('#a9c8ff', '#1d3a1a', 0.55); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fff4e2', 3.2); key.position.set(-14, 26, -10); key.castShadow = true;
+  // ======================= stadium in bright daylight (Zack D high-key)
+  scene.background = new THREE.Color('#64B3D9');
+  scene.fog = new THREE.Fog('#9fd0ea', 70, 220);
+  const hemi = new THREE.HemisphereLight('#cfe8ff', '#4d7a3a', 1.35); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fff4e2', 3.6); key.position.set(-10, 22, 14); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 80 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
   scene.add(key, key.target);
   const rim = new THREE.DirectionalLight('#9fd4ff', 1.6); rim.position.set(16, 12, 30); scene.add(rim);
@@ -162,6 +162,7 @@ export async function build({ scene, camera, renderer, words }) {
   await addClip(H, '/ph/mixamo/jog.fbx', 'mrun', { hipY: true });   // Mixamo Soccer Pack mocap run (natural arm drive and bounce), played fast for his top speed
   scene.add(H.root);
   const own = Object.keys(H.acts).find(k => k.startsWith('own:'));
+  H.fbx.traverse(o => { if (o.isMesh && /shorts/i.test(o.name)) { o.material.normalMap = null; } });   // the shorts normal map is broken on one leg (khaki patch)
   let builtinBall = null; H.fbx.traverse(o => { if (o.isMesh && /ball/i.test(o.name)) builtinBall = o; });
 
   // our ball (used when he is not juggling)
@@ -434,12 +435,12 @@ export async function build({ scene, camera, renderer, words }) {
     if (builtinBall) builtinBall.visible = t < T.juggle1;
     const [bp, spin] = ballAt(t, P); ball.position.copy(bp); ball.rotation.x = spin; ball.visible = t >= T.juggle1;
     ring.position.copy(P.ball); ring.material.opacity = 0.9 * pulse(t, 0, 0.75, 0.12); ring.scale.setScalar(0.34 * (1 + 0.08 * Math.sin(t * 18)));
-    key.target.position.copy(P.root); key.position.copy(P.root).add(V(-14, 26, -10)); key.target.updateMatrixWorld();
+    key.target.position.copy(P.root); key.position.copy(P.root).add(V(-10, 22, 14)); key.target.updateMatrixWorld();
     // lighting: stage dim for the diet reveal, blue calm for the meditation
     const dim = pulse(t, T.dim0, T.xray1 + 0.1, 0.35), calm = smooth(seg(t, T.calm, T.calm + 0.7));
-    const L = (1 - 0.82 * dim) * (1 - 0.55 * calm);
+    const L = (1 - 0.6 * dim) * (1 - 0.55 * calm);
     key.intensity = base.key * L; rim.intensity = base.rim * (1 - 0.6 * dim); hemi.intensity = base.hemi * (1 - 0.7 * dim) * (1 - 0.3 * calm);
-    hemi.color.set('#a9c8ff').lerp(new THREE.Color('#4f7dff'), calm);
+    hemi.color.set('#cfe8ff').lerp(new THREE.Color('#4f7dff'), calm);
     spot.intensity = 45 * dim; crowdMat.color.setScalar(1 - 0.7 * dim - 0.45 * calm);
     ledMat.emissiveIntensity = 1.6 * (1 - 0.7 * dim) * (1 - 0.4 * calm) + 2.5 * pulse(t, END - 0.6, END + 1, 0.15);
     // net bulge
