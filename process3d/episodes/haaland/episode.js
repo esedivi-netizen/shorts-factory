@@ -279,7 +279,7 @@ export async function build({ scene, camera, renderer, words }) {
   if (xb) {
     ghost = SkeletonUtils.clone(xb.scene); const gm = new THREE.MeshStandardMaterial({ color: '#c9d3e2', roughness: 0.4, transparent: true, opacity: 0, depthWrite: false });
     ghost.traverse(o => { if (o.isMesh) o.material = gm; }); ghost.userData.mat = gm;
-    const bb = new THREE.Box3().setFromObject(ghost); ghost.scale.setScalar(1.75 / (bb.max.y - bb.min.y)); scene.add(ghost);
+    ghost.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(ghost, true); ghost.scale.setScalar(1.75 / (bb.max.y - bb.min.y)); scene.add(ghost);
     ghostMx = new THREE.AnimationMixer(ghost); ghostMx.clipAction(xb.animations.find(c => c.name === 'idle')).play();
   }
 
@@ -405,11 +405,10 @@ export async function build({ scene, camera, renderer, words }) {
     { t: T.xray1, a: 'root', p0: [1.0, 1.4, 2.6], p1: [2.2, 2.0, 5.0], l: [0, 1.2, 0], fov: 40, fly: 0.25 },
     // 0:21 record
     { t: T.run2, a: 'world', p0: [1.2, 1.1, 31.5], p1: [1.0, 1.0, 32.2], l: [0.2, 0.9, 26], l1: [0.2, 1.0, 29.5], fov: 40, cut: true },
-    { t: w(63), a: 'root', p0: [-2.2, 1.0, 0.8], p1: [-1.4, 1.0, -1.6], l: [0, 0.95, 0.4], fov: 38, fly: 0.35 },
-    { t: w(65), a: 'root', p0: [1.6, 0.35, 2.2], p1: [1.5, 0.33, 2.0], l: [0, 0.6, 0.5], fov: 45, fly: F },
+    { t: w(63), a: 'chest', p0: [-2.4, -0.3, 1.0], p1: [-2.0, -0.35, -0.8], l: [0, -0.25, 0.1], fov: 38, fly: 0.35 },
     { t: T.kick, a: 'ball', p0: [0.35, 0.15, -0.9], l: [0, 0, 1.5], fov: 50, cut: true, shake: 0.03 },
     { t: T.kick + 0.42, a: 'world', p0: [-2.4, 1.7, GZ + 2.7], p1: [-2.4, 1.7, GZ + 2.5], l: [-2.0, 1.4, GZ - 6], fov: 52, cut: true, shake: 0.05 },
-    { t: T.kick + 0.95, a: 'world', p0: [0, 24, 46], p1: [0, 26, 54], l: [0, 30, PL / 2 + 30], l1: [0, 32, PL / 2 + 30], fov: 42, fly: F },
+    { t: T.kick + 0.95, a: 'world', p0: [0, 26, 22], p1: [0, 28, 26], l: [0, 30, PL / 2 + 30], l1: [0, 31, PL / 2 + 30], fov: 58, fly: F },
     { t: w(72), a: 'root', p0: [2.5, 6, 4.5], p1: [2.8, 2.2, 4.8], l: [0, 1.0, 0], fov: 40, fly: 0.35 },
     // 0:27 meditation
     { t: T.medi, a: 'root', p0: [3.5, 3.0, 6.0], p1: [2.2, 2.0, 4.2], l: [0, 0.9, 0], fov: 38, cut: true },
@@ -489,7 +488,7 @@ export async function build({ scene, camera, renderer, words }) {
     plate.visible = t >= T.diet0 && t < T.diet1 + 0.2;
     plate.position.y = lerp(-1.4, 0, outBack(seg(t, T.burst, T.burst + 0.35), 1.6));
     { const a = t - T.burst; turf.visible = a > 0 && a < 1.6 && plate.visible; if (turf.visible) turfV.forEach((v, i) => { m4.compose(V(PLATE.x + v[0] * a * 0.5, Math.max(0.02, 0.05 + v[1] * a - 4.9 * a * a), PLATE.z + v[2] * a * 0.5), new THREE.Quaternion().setFromEuler(new THREE.Euler(v[3] * a, v[3] * a * 0.7, 0)), V(1, 1, 1)); turf.setMatrixAt(i, m4); }); turf.instanceMatrix.needsUpdate = true; }
-    { const a = smooth(seg(t, T.lift, T.lift + 0.45)); cloche.position.set(0.5 * a, 1.22 + 0.9 * a, -0.2 * a); cloche.rotation.z = -0.6 * a; cloche.visible = a < 0.98; }
+    { const a = smooth(seg(t, T.lift, T.lift + 0.45)); cloche.position.set(0.5 * a, 1.22 + 0.9 * a, -0.2 * a); cloche.rotation.z = -0.6 * a; cloche.visible = a < 0.98; plate.visible = t > T.diet0 - 0.3; }
     clocheSteam.update(t);
     const beat = Math.max(0, Math.sin(Math.PI * seg(t, w(51), w(51) + 0.45)));
     heart.scale.setScalar(0.13 * (1 + 0.07 * beat));
