@@ -383,9 +383,11 @@ export async function build({ scene, camera, renderer, words }) {
     { t: w(29), a: 'root', p0: [0.5, 0.35, 3.6], p1: [0.3, 0.45, 1.4], l: [0, 1.0, 0], fov: 42, fly: F },
     { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
     // 0:13 defenders
-    { t: w(33), a: 'root', p0: [3, 25, -4], p1: [1.5, 8, -6], l: [0, 0, 4], fov: 40, fly: 0.35 },
-    { t: w(36), a: 'root', p0: [1.2, 0.3, 1.8], p1: [1.1, 0.55, 1.6], l: [0, 1.9, 0], fov: 52, cut: true },
-    { t: w(39), a: 'root', p0: [0.6, 1.6, -1.6], p1: [0.5, 1.5, -2.6], l: [0, 1.3, 3], fov: 40, fly: F },
+    // chase re-shot per zackd/ZACKD_STYLE_STUDY.md: 1-2 s shots, hard cuts or 0.25 s whips, low angle for power, follow at his speed
+    { t: w(33), a: 'root', p0: [2, 16, -3], p1: [1.4, 11, -4], l: [0, 0, 5], fov: 40, cut: true },                          // top-down: defenders glow on "can't"
+    { t: w(36) - 0.2, a: 'chest', p0: [4.6, -1.0, 1.2], p1: [4.1, -0.9, 0.7], l: [-0.6, 0.35, 0], fov: 46, cut: true },   // low side angle: both rise, he wins it
+    { t: w(37), a: 'head', p0: [0.95, 0.12, 0.85], p1: [0.75, 0.08, 0.7], l: [0, 0.05, 0.25], fov: 30, fly: 0.25, roll: 0.1 }, // close-up: ball off the forehead
+    { t: w(39), a: 'root', p0: [-4.4, 1.1, -0.4], p1: [-4.6, 1.0, -1.3], l: [0.6, 0.8, -0.5], fov: 48, fly: 0.25 },       // tracking alongside: the slide misses
     // 0:16 diet
     { t: T.diet0, a: 'root', p0: [0.6, 1.6, 2.8], p1: [0.3, 1.62, 1.6], l: [0, 1.55, 0], fov: 34, cut: true },
     { t: T.burst, a: 'plate', p0: [0.7, 0.45, 1.8], p1: [0.6, 0.05, 1.5], l: [0, -0.1, 0], fov: 40, fly: F },
