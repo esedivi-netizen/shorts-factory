@@ -76,7 +76,7 @@ export async function build({ scene, camera, renderer, words }) {
   // grass is drawn on the inner PW x PL area: shrink UVs so the lines land on the real pitch, border = plain grass
   { const uv = pitch.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * (PW + 12) / PW + 0.5, (uv.getY(i) - 0.5) * (PL + 12) / PL + 0.5); grass.wrapS = grass.wrapT = THREE.MirroredRepeatWrapping; }
   // centre-circle logo painted on the grass
-  const paint = canvasTex(1024, 512, (g, W, H) => { g.clearRect(0, 0, W, H); drawLogo(g, 90, 250, 170, { fg: 'rgba(255,255,255,.55)', accent: 'rgba(41,211,255,.6)', shadow: false }); });
+  const paint = canvasTex(1024, 512, (g, W, H) => { g.clearRect(0, 0, W, H); drawLogo(g, 90, 250, 170, { fg: 'rgba(255,255,255,.9)', accent: 'rgba(41,211,255,.95)', shadow: false }); });
   const pm = mesh(new THREE.PlaneGeometry(14, 7), new THREE.MeshStandardMaterial({ map: paint, transparent: true, roughness: 0.9, depthWrite: false }), [0, 0.01, 0], [-Math.PI / 2, 0, Math.PI], scene);
   pm.renderOrder = 1;
 
@@ -177,13 +177,13 @@ export async function build({ scene, camera, renderer, words }) {
     run2: w(57), kick: w(68) + 0.15,
     medi: w(74) - 0.05, sit: w(79), calm: w(81),
   };
-  const RUN1_SPEED = 7.2, RUN1_Z0 = -40, RUN2_Z0 = 22, KICK_Z = 34.5, MEDI = V(6, 0, 43);
+  const RUN1_SPEED = 10, RUN1_Z0 = -40, RUN2_Z0 = 22, KICK_Z = 34.5, MEDI = V(6, 0, 43);
   // speed-ramp: 0.5 s at quarter speed for the run only
   const tw = t => (t < T.slow0 || t >= T.run1) ? t : t - 0.75 * Math.min(t - T.slow0, 0.5);
-  const runPhase = t => t * 1.45;
+  const runPhase = t => t * 1.9;
   const celeb = t => t >= T.kick + 0.8 && t < T.medi;
   const weights = t => {
-    const W = { _speed: { run: 1.45 } };
+    const W = { _speed: { run: 1.9 } };
     if (t < T.juggle1) { W[own] = 1; return W; }
     if (t >= T.run0 && t < T.run1) { W.run = 1; return W; }
     if (t >= T.run2 && t < T.kick - 0.75) { W.run = 1; return W; }
@@ -235,6 +235,7 @@ export async function build({ scene, camera, renderer, words }) {
     ik2(B.armR, B.foreR, B.handR, tgt(B.handR, kR.clone().add(V(0.03, 0.09, 0.02))), V(-0.6, -0.2, -0.7));
   };
   const extra = (t, B) => {
+    const rw = pulse(t, T.run0, T.run1, 0.25) * (1 - pulse(t, T.jump - 0.3, T.jump + 1.0, 0.15)); if (rw > 0) { rotW(B.spine1, X, 0.22 * rw); rotW(B.head, X, -0.12 * rw); }
     const kw = kickW(t); if (kw > 0 && kickOrigin) applyMocap(H, KICK, t - T.kick + KICK_IMPACT, kickOrigin, kw);
     const jw = jumpW(t); if (jw > 0) applyMocap(H, JUMP, t - T.jump - 0.4 + JUMP_APEX, H.root.position.clone().setY(0).sub(V(0, 0, 0)), jw);
     mediPose(t, B);
@@ -253,7 +254,7 @@ export async function build({ scene, camera, renderer, words }) {
   pose(0);
 
   const ballAt = (t, P) => {
-    if (t >= T.run0 && t < T.run1) { const z = P.root.z + 0.75 + 0.12 * Math.abs(Math.sin(runPhase(tw(t)) * Math.PI)); return [V(0.15, 0.11, z), (tw(t) - T.run0) * RUN1_SPEED / 0.11]; }
+    if (t >= T.run0 && t < T.run1) { const f = ((tw(t) - T.run0) / 0.62) % 1, z = P.root.z + 0.55 + 1.3 * Math.sin(Math.PI * Math.min(1, f * 1.15)); return [V(0.15, 0.11, z), (tw(t) - T.run0) * RUN1_SPEED / 0.11]; }
     if (t >= T.run2 && t < T.kick) { const k = smooth(seg(t, T.kick - 1.0, T.kick)), z = lerp(rootAt(t).z + 0.85, KICK_FOOT.z + 0.12, k); return [V(lerp(0.25, KICK_FOOT.x, k), 0.11, z), t * 40]; }
     if (t >= T.kick && t < T.medi) {
       const k = clamp((t - T.kick) / 0.75), s = V(KICK_FOOT.x, 0.11, KICK_FOOT.z + 0.12), e = V(-2.6, 2.0, GZ + 0.9);
@@ -284,8 +285,8 @@ export async function build({ scene, camera, renderer, words }) {
     p.topMat = null; p.fbx.traverse(o => { if (o.isMesh && /uniform|shirt/i.test(o.name)) { const m = Array.isArray(o.material) ? o.material[0] : o.material; m.emissive = new THREE.Color('#ffd23a'); m.emissiveIntensity = 0; p.topMat = m; } });
     scene.add(p.root); return p; };
   const RED = 'blur(5px) hue-rotate(160deg) saturate(2.2) brightness(0.85)', GK = 'blur(5px) hue-rotate(-75deg) saturate(2.4) brightness(1.1)';
-  defs.push({ p: await player(RED, 'brightness(0.25)', 'sepia(0.35) brightness(0.72)'), x: -1.3, z0: RUN1_Z0 + 9, sp: 5.2 });
-  defs.push({ p: await player(RED, 'brightness(0.4) sepia(0.4)', 'brightness(0.95)'), x: 1.6, z0: RUN1_Z0 + 13, sp: 5.0 });
+  defs.push({ p: await player(RED, 'brightness(0.25)', 'sepia(0.35) brightness(0.72)'), x: -1.3, z0: RUN1_Z0 + 9, sp: 8.0 });
+  defs.push({ p: await player(RED, 'brightness(0.4) sepia(0.4)', 'brightness(0.95)'), x: 1.6, z0: RUN1_Z0 + 13, sp: 7.8 });
   // Mixamo Soccer Pack mocap: defender 1 rises with him for the header, defender 2 slide-tackles thin air and is left on the grass
   const passTw = T.run0 + (defs[1].z0 - RUN1_Z0) / (RUN1_SPEED - defs[1].sp);
   const TACKLE_T = Math.min(T.run1 - 1.0, passTw + (passTw > T.slow0 ? 0.375 : 0) - 0.55);
@@ -384,10 +385,10 @@ export async function build({ scene, camera, renderer, words }) {
     { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
     // 0:13 defenders
     // chase re-shot per zackd/ZACKD_STYLE_STUDY.md: 1-2 s shots, hard cuts or 0.25 s whips, low angle for power, follow at his speed
-    { t: w(33), a: 'root', p0: [2, 16, -3], p1: [1.4, 11, -4], l: [0, 0, 5], fov: 40, cut: true },                          // top-down: defenders glow on "can't"
+    { t: w(33), a: 'world', p0: [0, 19, -9], p1: [0, 16, -8], l: [0, 0, 0.5], fov: 44, cut: true },                          // top-down: defenders glow on "can't"
     { t: w(36) - 0.2, a: 'chest', p0: [4.6, -1.0, 1.2], p1: [4.1, -0.9, 0.7], l: [-0.6, 0.35, 0], fov: 46, cut: true },   // low side angle: both rise, he wins it
     { t: w(37), a: 'head', p0: [0.95, 0.12, 0.85], p1: [0.75, 0.08, 0.7], l: [0, 0.05, 0.25], fov: 30, fly: 0.25, roll: 0.1 }, // close-up: ball off the forehead
-    { t: w(39), a: 'root', p0: [-4.4, 1.1, -0.4], p1: [-4.6, 1.0, -1.3], l: [0.6, 0.8, -0.5], fov: 48, fly: 0.25 },       // tracking alongside: the slide misses
+    { t: w(39), a: 'root', p0: [-4.0, 0.8, 0.6], p1: [-4.2, 0.75, 0.2], l: [0.3, 0.95, -0.3], fov: 50, fly: 0.25 },       // tracking alongside: the slide misses
     // 0:16 diet
     { t: T.diet0, a: 'root', p0: [0.6, 1.6, 2.8], p1: [0.3, 1.62, 1.6], l: [0, 1.55, 0], fov: 34, cut: true },
     { t: T.burst, a: 'plate', p0: [0.7, 0.45, 1.8], p1: [0.6, 0.05, 1.5], l: [0, -0.1, 0], fov: 40, fly: F },
@@ -448,10 +449,10 @@ export async function build({ scene, camera, renderer, words }) {
       if (i === 0) {   // aerial duel: mocap header on "out-jump", lifted alongside him
         const hw = pulse(t, T.jump - 0.35, T.jump + 0.95, 0.15);
         d.p.root.position.set(d.x, y, z); d.p.root.rotation.y = 0;
-        d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1 - hw, header: hw, _speed: { run: 1.4 }, _time: { header: t - T.jump + 0.75 } }));
+        d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1 - hw, header: hw, _speed: { run: 1.8 }, _time: { header: t - T.jump + 0.75 } }));
       } else {         // slide tackle timed to the moment he goes past, then down on the grass
         const tk = TACKLE_T, a = t - tk, zs = d.z0 + Math.max(0, tw(tk) - T.run0) * d.sp;
-        if (a < 0) { d.p.root.position.set(d.x, 0, z); d.p.root.rotation.y = 0; d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1, _speed: { run: 1.4 } })); }
+        if (a < 0) { d.p.root.position.set(d.x, 0, z); d.p.root.rotation.y = 0; d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1, _speed: { run: 1.8 } })); }
         else { const sl = outCubic(clamp(a / 0.9)); d.p.root.position.set(d.x - 0.9 * sl, 0, zs + 3.2 * sl); d.p.root.rotation.y = -0.35 * smooth(clamp(a / 0.3));
           const fw = smooth(seg(a, TACKLE_DUR - 0.25, TACKLE_DUR + 0.1));
           d.p.pose(t, () => ({ tackle: 1 - fw, fallen: fw, _time: { tackle: a, fallen: a - TACKLE_DUR } })); }
