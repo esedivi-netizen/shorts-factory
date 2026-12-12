@@ -241,11 +241,12 @@ export async function build({ scene, camera, renderer, words }) {
     const rw = pulse(t, T.run0, T.run1, 0.25) * (1 - pulse(t, T.jump - 0.3, T.jump + 1.0, 0.15));
     if (rw > 0) { applyMocap(H, RUNM, RC0 + ((t * RSPD) % RCP), H.root.position.clone().setY(0), rw, true); rotW(B.spine1, X, 0.1 * rw); }
     const kw = kickW(t); if (kw > 0 && kickOrigin) applyMocap(H, KICK, t - T.kick + KICK_IMPACT, kickOrigin, kw);
-    const jw = jumpW(t); if (jw > 0) applyMocap(H, JUMP, t - T.jump - 0.4 + JUMP_APEX, H.root.position.clone().setY(0).sub(V(0, 0, 0)), jw);
+    const jw = jumpW(t); if (jw > 0) applyMocap(H, JUMP, t - T.jump - 0.4 + JUMP_APEX, H.root.position.clone(), jw);
     mediPose(t, B);
   };
   const pose = t => {
-    H.root.position.copy(rootAt(t)); H.root.rotation.y = yawAt(t); H.fullReset = sitK(t) > 0;
+    H.root.position.copy(rootAt(t)); H.root.rotation.y = yawAt(t);
+    { const j = t - T.jump; if (j > 0 && j < 0.8) H.root.position.y += 0.45 * Math.sin(Math.PI * j / 0.8); }   // he gets up above the defender H.fullReset = sitK(t) > 0;
     const P = H.pose(tw(t), weights, extra);
     const k = sitK(t);
     if (k > 0) { const hy = H.B.hips.getWorldPosition(V(0, 0, 0)).y; H.root.position.y += k * (0.2 - hy); H.root.updateMatrixWorld(true); H.pose(t, weights, extra); }
@@ -383,7 +384,7 @@ export async function build({ scene, camera, renderer, words }) {
     { t: w(18), a: 'root', p0: [4.2, 0.6, -0.05], p1: [4.0, 1.5, -0.05], l: [0, 0.9, -0.05], l1: [0, 1.6, -0.05], fov: 38, cut: true },
     { t: w(21), a: 'root', p0: [4.4, 1.0, -0.05], p1: [6.0, 1.0, -0.05], l: [0, 0.95, -0.05], fov: 38, roll: 4, fly: F },
     // 0:09 speed
-    { t: w(22), a: 'root', p0: [2.4, 0.9, 0.2], p1: [2.4, 0.9, 0.6], l: [0, 0.9, 0.8], fov: 45, fly: F },
+    { t: w(22), a: 'root', p0: [2.6, 0.9, -0.3], p1: [2.6, 0.9, 0.2], l: [0, 0.95, 0.15], fov: 45, fly: F },
     { t: w(26), a: 'root', p0: [1.4, 0.15, 0.4], p1: [1.4, 0.15, 0.9], l: [0, 0.3, 0.5], fov: 55, fly: 0.25 },
     { t: w(29), a: 'root', p0: [0.5, 0.35, 3.6], p1: [0.3, 0.45, 1.4], l: [0, 1.0, 0], fov: 42, fly: F },
     { t: w(31), a: 'root', p0: [0, 1.2, -0.6], p1: [0.2, 1.4, -2.6], l: [0, 1.0, 4], fov: 44, fly: 0.2 },
