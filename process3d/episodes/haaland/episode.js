@@ -286,9 +286,20 @@ export async function build({ scene, camera, renderer, words }) {
   const RED = 'blur(5px) hue-rotate(160deg) saturate(2.2) brightness(0.85)', GK = 'blur(5px) hue-rotate(-75deg) saturate(2.4) brightness(1.1)';
   defs.push({ p: await player(RED, 'brightness(0.25)', 'sepia(0.35) brightness(0.72)'), x: -1.3, z0: RUN1_Z0 + 9, sp: 5.2 });
   defs.push({ p: await player(RED, 'brightness(0.4) sepia(0.4)', 'brightness(0.95)'), x: 1.6, z0: RUN1_Z0 + 13, sp: 5.0 });
-  const keeper = await player(GK, 'brightness(0.3)', 'sepia(0.2) brightness(0.85)');
+  // keeper: stylised rigged goalkeeper ("Goalkeeper Stylized" by dpducphong, CC BY 4.0, Sketchfab) with a real Mixamo
+  // dive ("Goalkeeper Diving Save" by gareths111, CC BY 4.0) retargeted bone-for-bone (same Mixamo skeleton)
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GL = new GLTFLoader(), gkG = await GL.loadAsync('/ph/sketchfab/gk_stylized.glb'), dvG = await GL.loadAsync('/ph/sketchfab/gk_dive.glb');
+  const bname = n => { const m = n.replace(/^mixamorig/, '').match(/^([A-Za-z0-9]+?)_\d+$/); return m ? m[1] : n; };
+  const gkB = {}; gkG.scene.traverse(n => { if (n.isBone) gkB[bname(n.name)] = n.name; });
+  const diveClip = new THREE.AnimationClip('dive', dvG.animations[0].duration, dvG.animations[0].tracks.flatMap(tr => {
+    const i = tr.name.lastIndexOf('.'), b = gkB[bname(tr.name.slice(0, i))]; if (!b || tr.name.slice(i + 1) !== 'quaternion') return [];
+    const c = tr.clone(); c.name = b + '.quaternion'; return [c]; }));
+  gkG.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const keeper = { root: new THREE.Group() }; keeper.root.add(gkG.scene); gkG.scene.scale.setScalar(1.18); scene.add(keeper.root);
+  const gkMix = new THREE.AnimationMixer(gkG.scene), gkReady = gkMix.clipAction(gkG.animations[0]), gkDive = gkMix.clipAction(diveClip);
+  gkReady.play(); gkDive.play();
   const DIVE = T.kick + 0.12;
-  const keeperExtra = (t, B) => { const k = smooth(seg(t, DIVE, DIVE + 0.35)); if (!k) return; const F_ = V(0, 0, -1); rotW(B.armL, F_, -2.4 * k); rotW(B.armR, F_, 2.4 * k); rotW(B.thighR, F_, 0.5 * k); };
 
   // ======================= overlays & props
   const label = (txt, w_ = 1024, h_ = 256, size = 150, color = '#fff') => canvasTex(w_, h_, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); g.font = `900 ${size}px Nunito`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = size * 0.12; g.strokeStyle = 'rgba(10,20,40,.9)'; g.strokeText(txt, W / 2, Hh / 2); g.fillStyle = color; g.fillText(txt, W / 2, Hh / 2); });
@@ -431,8 +442,9 @@ export async function build({ scene, camera, renderer, words }) {
     // keeper: set on his line, dives to his right (our left) for the top corner
     keeper.root.visible = t >= T.run2 && t < T.medi;
     if (keeper.root.visible) { const k = smooth(seg(t, DIVE, DIVE + 0.45)), air = Math.sin(Math.PI * clamp((t - DIVE) / 0.7)) * (t > DIVE ? 1 : 0);
-      keeper.root.position.set(lerp(0, -1.9, k), 0.75 * air + 0.25 * k, GZ - 0.7); keeper.root.rotation.set(0, Math.PI, -1.25 * k);
-      keeper.pose(t, () => ({ idle: 1 }), keeperExtra); }
+      keeper.root.position.set(lerp(0, -1.9, k), 0.6 * air, GZ - 0.7); keeper.root.rotation.set(0, Math.PI, 0);
+      const dv = t >= DIVE - 0.1; gkReady.weight = dv ? 0 : 1; gkDive.weight = dv ? 1 : 0;
+      gkReady.time = ((t - T.run2) % gkG.animations[0].duration); gkDive.time = clamp(0.5 + (t - DIVE) * 1.1, 0, diveClip.duration); gkMix.update(0); }
     if (ghost) { const a = pulse(t, w(19), T.run0, 0.25); ghost.visible = a > 0.01; ghost.userData.mat.opacity = 0.55 * a; ghost.position.set(P.root.x, 0, P.root.z - 0.6); ghostMx.setTime(t);
       avgLbl.position.set(P.root.x, 1.95, P.root.z - 0.6); avgLbl.material.opacity = a; }
     // crowd bounce, flashes, LED
