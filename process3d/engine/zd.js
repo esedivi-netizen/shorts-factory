@@ -98,7 +98,7 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
     pose(t, weights, extra) {
       for (const [b, q, arm] of rest) if (!arm || this.fullReset) b.quaternion.copy(q);   // arms keep the clip swing unless a procedural arm pose needs a clean slate
       const w = weights(t); let tot = 0;
-      for (const [n, a] of Object.entries(acts)) { const k = w[n] || 0; a.setEffectiveWeight(k); const d = a.getClip().duration; a.time = d < 0.25 ? 0 : (t * (w._speed?.[n] ?? 1)) % d; tot += k; }   // single-pose clips hold their first frame
+      for (const [n, a] of Object.entries(acts)) { const k = w[n] || 0; a.setEffectiveWeight(k); const d = a.getClip().duration; a.time = w._time?.[n] !== undefined ? clamp(w._time[n], 0, d - 1e-3) : d < 0.25 ? 0 : (t * (w._speed?.[n] ?? 1)) % d; tot += k; }   // single-pose clips hold their first frame
       mixer.update(0);
       if (extra) extra(t, B);
       root.updateMatrixWorld(true);
@@ -109,6 +109,21 @@ export async function loadPerson(url, { height = 1.78, clipsFrom = 'Xbot', tpose
       return P;
     },
   };
+}
+
+// Add a Mixamo FBX clip ("without skin" download) to a loaded person as acts[name]. Rotations retarget bone-for-bone;
+// with hipY the hips height curve comes along too (scaled to this body, applied in world up), so slides and dives drop to the grass.
+export async function addClip(H, url, name, { hipY = false } = {}) {
+  const src = await new FBXLoader().loadAsync(url), c = src.animations[0];
+  const clip = retarget(onlyRot(c), src, H.fbx);
+  if (hipY) {
+    const tr = c.tracks.find(t => /Hips\.position$/.test(t.name)), sh = src.getObjectByName('mixamorigHips'), dh = H.fbx.getObjectByName('mixamorigHips');
+    H.fbx.updateMatrixWorld(true);
+    const pq = dh.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), ps = dh.parent.getWorldScale(new THREE.Vector3()).y, r0 = dh.position.clone(), v = [];
+    for (let i = 0; i < tr.values.length; i += 3) { const d = new THREE.Vector3(0, (tr.values[i + 1] / sh.position.y - 1) * H.hipH, 0).applyQuaternion(pq).divideScalar(ps); v.push(...r0.clone().add(d).toArray()); }
+    clip.tracks.push(new THREE.VectorKeyframeTrack(dh.name + '.position', tr.times, v));
+  }
+  const a = H.mixer.clipAction(clip); a.play(); a.setEffectiveWeight(0); H.acts[name] = a; return clip.duration;
 }
 
 // Shot-list camera. shots: [{t, a: anchor name, p0, p1, l = [0,0,0], fov = 35, roll = 0, ease}] in seconds.

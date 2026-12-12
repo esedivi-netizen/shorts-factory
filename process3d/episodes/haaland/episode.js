@@ -2,7 +2,7 @@
 // Night stadium under floodlights, the rigged Haaland model (built-in keepy-uppy clip + retargeted Mixamo run +
 // procedural kick and meditation pose), grey mannequin defenders, a goal with a bulging net.
 import { THREE, V, clamp, seg, smooth, smoother, outBack, outCubic, lerp, pulse, rng, std, mesh, group, rbox, canvasTex, steam } from '../../engine/lib.js';
-import { loadPerson, shotCam, chunks, glow, rotW, ik2, loadMocap, applyMocap, refilter } from '../../engine/zd.js';
+import { loadPerson, addClip, shotCam, chunks, glow, rotW, ik2, loadMocap, applyMocap, refilter } from '../../engine/zd.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -286,6 +286,12 @@ export async function build({ scene, camera, renderer, words }) {
   const RED = 'blur(5px) hue-rotate(160deg) saturate(2.2) brightness(0.85)', GK = 'blur(5px) hue-rotate(-75deg) saturate(2.4) brightness(1.1)';
   defs.push({ p: await player(RED, 'brightness(0.25)', 'sepia(0.35) brightness(0.72)'), x: -1.3, z0: RUN1_Z0 + 9, sp: 5.2 });
   defs.push({ p: await player(RED, 'brightness(0.4) sepia(0.4)', 'brightness(0.95)'), x: 1.6, z0: RUN1_Z0 + 13, sp: 5.0 });
+  // Mixamo Soccer Pack mocap: defender 1 rises with him for the header, defender 2 slide-tackles thin air and is left on the grass
+  const passTw = T.run0 + (defs[1].z0 - RUN1_Z0) / (RUN1_SPEED - defs[1].sp);
+  const TACKLE_T = Math.min(T.run1 - 1.0, passTw + (passTw > T.slow0 ? 0.375 : 0) - 0.55);
+  const HEAD_DUR = await addClip(defs[0].p, '/ph/mixamo/header.fbx', 'header', { hipY: true });
+  const TACKLE_DUR = await addClip(defs[1].p, '/ph/mixamo/tackle2.fbx', 'tackle', { hipY: true });
+  await addClip(defs[1].p, '/ph/mixamo/fallen.fbx', 'fallen', { hipY: true });
   // keeper: stylised rigged goalkeeper ("Goalkeeper Stylized" by dpducphong, CC BY 4.0, Sketchfab) with a real Mixamo
   // dive ("Goalkeeper Diving Save" by gareths111, CC BY 4.0) retargeted bone-for-bone (same Mixamo skeleton)
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -436,7 +442,18 @@ export async function build({ scene, camera, renderer, words }) {
     defs.forEach((d, i) => {
       const z = d.z0 + Math.max(0, tw(t) - T.run0) * d.sp, j = t - T.jump, y = i === 0 && j > 0 && j < 0.8 ? 0.35 * Math.sin(Math.PI * j / 0.8) : 0;
       d.p.root.visible = t >= T.run0 && t < T.run1;
-      if (d.p.root.visible) { d.p.root.position.set(d.x, y, z); d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1, _speed: { run: 1.4 } }), (tt, B) => { if (y > 0) { rotW(B.armL, Z, 1.0); rotW(B.armR, Z, -1.0); } }); }
+      if (!d.p.root.visible) return;
+      if (i === 0) {   // aerial duel: mocap header on "out-jump", lifted alongside him
+        const hw = pulse(t, T.jump - 0.35, T.jump + 0.95, 0.15);
+        d.p.root.position.set(d.x, y, z); d.p.root.rotation.y = 0;
+        d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1 - hw, header: hw, _speed: { run: 1.4 }, _time: { header: t - T.jump + 0.75 } }));
+      } else {         // slide tackle timed to the moment he goes past, then down on the grass
+        const tk = TACKLE_T, a = t - tk, zs = d.z0 + Math.max(0, tw(tk) - T.run0) * d.sp;
+        if (a < 0) { d.p.root.position.set(d.x, 0, z); d.p.root.rotation.y = 0; d.p.pose(tw(t) * 1.1 + i * 0.37, () => ({ run: 1, _speed: { run: 1.4 } })); }
+        else { const sl = outCubic(clamp(a / 0.9)); d.p.root.position.set(d.x - 0.9 * sl, 0, zs + 3.2 * sl); d.p.root.rotation.y = -0.35 * smooth(clamp(a / 0.3));
+          const fw = smooth(seg(a, TACKLE_DUR - 0.25, TACKLE_DUR + 0.1));
+          d.p.pose(t, () => ({ tackle: 1 - fw, fallen: fw, _time: { tackle: a, fallen: a - TACKLE_DUR } })); }
+      }
       if (d.p.topMat) d.p.topMat.emissiveIntensity = 1.2 * hl;
     });
     // keeper: set on his line, dives to his right (our left) for the top corner
